@@ -6,7 +6,7 @@ insert into public.story_series (
   'Learning to Stay',
   'Maya and Jordan learn to hear the fear beneath familiar conflict and choose curiosity over winning.',
   'We stopped trying to win and started trying to understand.',
-  '/assets/the-well/hero-learning-to-stay.png',
+  '/assets/the-well/hero-learning-to-stay.webp',
   'draft',
   'human',
   null,

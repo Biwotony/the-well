@@ -4,6 +4,9 @@ dist/
 test-results/
 playwright-report/
 lighthouse-reports/
+tmp/
+docs/*-screenshots/
+docs/design-source-selected.png
 .env
 .env.local
 .env.*.local

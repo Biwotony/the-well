@@ -12,7 +12,7 @@ Feature branch: `codex/responsive-web-foundation`
 - Inspected `.github/workflows/ci.yml`: pull requests run install, runtime integrity, TypeScript, security contracts, Playwright, production build, and Sites packaging.
 - Found and followed `AGENTS.md` and `README.md`. No `CONTRIBUTING.md` or equivalent contributor guide exists.
 - Package manager is pnpm 11.25.0 on Node 24. The app uses React 19, TypeScript 7, Vite 8, Radix primitives, and native CSS.
-- Vite builds to `dist/client`; `vercel.json` preserves SPA fallback routing to `index.html`; the Sites build also prepares `dist/server/index.js` and `dist/.openai/hosting.json`.
+- Vite builds to `dist/client`; the Sites build prepares `dist/server/index.js` and `dist/.openai/hosting.json`. The historical Vercel fallback was removed after Cloudflare-backed Sites became the canonical production host.
 
 ## Baseline architecture and root cause
 
@@ -86,7 +86,7 @@ Automated accessibility reported zero critical or serious homepage violations. T
 
 ## Visual evidence and self-review
 
-The six required final screenshots and a source comparison are stored in `docs/pr1-screenshots/`. Each final screenshot was opened and reviewed after capture for hero crop, text overflow, awkward spacing, clipped imagery, navigation wrapping, contrast, and horizontal overflow.
+The six required final screenshots and source comparison were opened and reviewed for hero crop, text overflow, awkward spacing, clipped imagery, navigation wrapping, contrast, and horizontal overflow. Large captures are no longer committed; current verification evidence is uploaded by CI as a 30-day artifact.
 
 The review corrected two issues before handoff: the mobile hero initially hid the title/action below the fold, and image dimension hints briefly created over-tall responsive images. Both were fixed and every affected screenshot was re-captured.
 

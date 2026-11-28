@@ -27,10 +27,9 @@ select cron.alter_job(
 
 ## 4. Web hosting
 
-The repository supports:
+Cloudflare-backed OpenAI Sites is the canonical production host. Run `pnpm build` and `pnpm test:sites`; the protected template produces the Worker, static client, routing configuration, and hosting metadata. The source `.openai/hosting.json`, `worker/wrangler.json`, `worker/index.js`, and `public/_headers` are parts of this one deployment path, not competing host definitions.
 
-- Vercel Hobby: build command `pnpm build`, output `dist/client`.
-- OpenAI Sites: run `pnpm build` and `pnpm test:sites`; the protected template produces the required worker and hosting metadata.
+The legacy Vercel hosting definition was removed after the live domain was verified behind Cloudflare. Vercel AI Gateway remains an independent model-routing service and is not the website host.
 
 Set only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in browser build environments.
 

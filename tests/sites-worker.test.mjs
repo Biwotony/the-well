@@ -39,7 +39,21 @@ test("falls back to the private app shell without triggering an index redirect",
 
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("content-type"), "text/html; charset=UTF-8");
+  assert.equal(response.headers.get("cache-control"), "no-cache");
   assert.deepEqual(calls, ["/flow/step-two?source=share", "/app-shell.asset"]);
+});
+
+test("redirects the www hostname to the canonical apex before asset lookup", async () => {
+  let calls = 0;
+  const response = await worker.fetch(
+    new Request("https://www.ourhonestdays.com/stories?source=legacy"),
+    { ASSETS: { fetch: async () => { calls += 1; return new Response("unexpected"); } } },
+  );
+
+  assert.equal(response.status, 301);
+  assert.equal(response.headers.get("location"), "https://ourhonestdays.com/stories?source=legacy");
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(calls, 0);
 });
 
 test("does not turn missing API or write requests into the app shell", async () => {
@@ -104,6 +118,8 @@ test("adds security headers to both assets and app-route fallbacks", async () =>
     );
     assert.equal(response.headers.get("x-frame-options"), "DENY");
     assert.match(response.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
+    assert.match(response.headers.get("content-security-policy") ?? "", /default-src 'self'/);
+    assert.match(response.headers.get("content-security-policy") ?? "", /connect-src 'self' https:\/\/\*\.supabase\.co/);
     assert.equal(response.headers.get("x-content-type-options"), "nosniff");
     assert.equal(response.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
     assert.equal(response.headers.get("strict-transport-security"), "max-age=31536000");
@@ -114,6 +130,7 @@ test("adds the same security headers when the host serves a static asset first",
   const headers = await readFile(new URL("../public/_headers", import.meta.url), "utf8");
   assert.match(headers, /\/\*/);
   assert.match(headers, /X-Frame-Options: DENY/);
-  assert.match(headers, /Content-Security-Policy: frame-ancestors 'none'/);
+  assert.match(headers, /Content-Security-Policy: default-src 'self'/);
+  assert.match(headers, /connect-src 'self' https:\/\/\*\.supabase\.co/);
   assert.match(headers, /Strict-Transport-Security: max-age=31536000/);
 });

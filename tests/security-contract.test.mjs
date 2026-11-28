@@ -5,6 +5,7 @@ import test from "node:test";
 const migrationUrl = new URL("../supabase/migrations/20261103091345_initial_the_well_schema.sql", import.meta.url);
 const hardeningMigrationUrl = new URL("../supabase/migrations/20261104190000_harden_publication_gate.sql", import.meta.url);
 const agentRuntimeMigrationUrl = new URL("../supabase/migrations/20261111123000_secure_agent_runtime.sql", import.meta.url);
+const agentRecoveryMigrationUrl = new URL("../supabase/migrations/20261128120000_harden_agent_runtime_recovery.sql", import.meta.url);
 const agentUrl = new URL("../supabase/functions/agent-runner/index.ts", import.meta.url);
 const authUrl = new URL("../src/lib/supabase.ts", import.meta.url);
 const editorialUrl = new URL("../src/lib/editorial.ts", import.meta.url);
@@ -71,8 +72,11 @@ test("the browser uses guarded lifecycle transitions and never forges approval f
   const source = await readFile(editorialUrl, "utf8");
   assert.match(source, /\.update\(\{ status: to \}\)/);
   assert.match(source, /\.eq\("status", from\)/);
-  assert.match(source, /itemId, "in_review", "approved"/);
-  assert.match(source, /itemId, "approved", "published"/);
+  assert.match(source, /itemId, "in_review", "published"/);
+  assert.match(source, /"context" in error && error\.context instanceof Response/);
+  assert.match(source, /error\.context\.json\(\)/);
+  assert.match(source, /select\("id,series_id,episode_number,title,excerpt,reading_minutes,status,origin,updated_at"\)/);
+  assert.match(source, /export async function loadEditorialEpisode/);
   assert.doesNotMatch(source, /approved_by|approved_at|published_at/);
 });
 
@@ -92,4 +96,25 @@ test("the AI runner can only create draft-origin content", async () => {
   assert.doesNotMatch(source, /status:\s*"published"/);
   assert.doesNotMatch(migration, /insert into public\.story_(?:series|episodes)[\s\S]{0,500}?'published'/i);
   assert.match(source, /agent_daily_budget_exhausted/);
+});
+
+test("the AI runtime recovers stale work and accounts for billed failures", async () => {
+  const [source, migration] = await Promise.all([
+    readFile(agentUrl, "utf8"),
+    readFile(agentRecoveryMigrationUrl, "utf8"),
+  ]);
+  assert.match(migration, /stale_run_timeout_reaped/);
+  assert.match(migration, /when status = 'failed' then coalesce\(actual_cost_usd, 0\)/i);
+  assert.match(migration, /budget_overrun = p_actual_cost_usd >/i);
+  assert.match(migration, /p_model_calls > limits\.max_model_calls/i);
+  assert.match(migration, /story_series_unique_agent_run_idx/i);
+  assert.match(migration, /agent_budgets_editor_read/i);
+  assert.match(migration, /revoke insert, update on public\.challenge_completions from authenticated/i);
+  assert.match(migration, /alter table public\.editorial_audit alter column actor_id drop not null/i);
+  assert.match(source, /p_actual_cost_usd: accumulatedCostUsd/);
+  assert.match(source, /p_model_calls: modelCalls/);
+  assert.match(source, /AbortSignal\.timeout\(45_000\)/);
+  assert.match(source, /sha256\(`reporting:\$\{userId\}`\)/);
+  assert.match(source, /catch \{\s*console\.error\('agent_run_cleanup_failed'/s);
+  assert.doesNotMatch(migration, /grant execute[\s\S]{0,180}to (?:anon|authenticated)/i);
 });

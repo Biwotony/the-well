@@ -28,6 +28,7 @@ test('content factory structured output requires a complete private draft', () =
   }
   assert.deepEqual(validateAgentOutput('content_factory', valid), [])
   assert.ok(validateAgentOutput('content_factory', { title: 'Incomplete' }).length > 0)
+  assert.ok(validateAgentOutput('content_factory', { ...valid, title: '   ' }).some((error) => error.includes('too_short')))
 })
 
 test('growth and operator inputs require verified facts', () => {
