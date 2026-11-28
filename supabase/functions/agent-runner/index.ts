@@ -105,6 +105,11 @@ Deno.serve(async (request) => {
   const run = reserved[0] as { run_id: string; run_status: string; duplicate: boolean }
   if (run.duplicate) return json({ run_id: run.run_id, status: run.run_status, duplicate: true }, 202, cors)
 
+  let accumulatedCostUsd = 0
+  let accumulatedInputTokens: number | null = null
+  let accumulatedOutputTokens: number | null = null
+  let modelCalls = 0
+
   try {
     const knowledge = await retrieveApprovedKnowledge(admin, payload.agent, validatedInput.input)
     const approvedKnowledge = knowledge.map((match) => ({
@@ -124,13 +129,14 @@ Deno.serve(async (request) => {
     const estimatedInputTokens = Math.ceil((agentPrompts[payload.agent].length + JSON.stringify(promptPayload).length) / 4)
     if (estimatedInputTokens > Number(budget.max_input_tokens)) throw new SafeAgentError('input_token_limit_exceeded')
 
+    modelCalls = 1
     const gatewayResponse = await fetch(gatewayUrl, {
       method: 'POST',
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(45_000),
       headers: {
         authorization: `Bearer ${gatewayKey}`,
         'content-type': 'application/json',
-        'ai-reporting-user': opaqueReportingId(requestedBy),
+        'ai-reporting-user': await opaqueReportingId(requestedBy),
         'ai-reporting-tags': `our-honest-days,agent:${payload.agent}`,
       },
       body: JSON.stringify({
@@ -146,6 +152,15 @@ Deno.serve(async (request) => {
 
     if (!gatewayResponse.ok) throw new SafeAgentError(`gateway_${gatewayResponse.status}`)
     const gatewayJson = await gatewayResponse.json()
+    accumulatedInputTokens = integerUsage(gatewayJson.usage?.prompt_tokens)
+    accumulatedOutputTokens = integerUsage(gatewayJson.usage?.completion_tokens)
+    const reportedCost = Number(gatewayJson.usage?.cost)
+    accumulatedCostUsd = Number.isFinite(reportedCost) && reportedCost >= 0
+      ? roundCost(reportedCost)
+      : accumulatedInputTokens !== null && accumulatedOutputTokens !== null
+        ? roundCost(accumulatedInputTokens * inputPrice + accumulatedOutputTokens * outputPrice)
+        : reservedCost
+
     const raw = gatewayJson.choices?.[0]?.message?.content
     if (typeof raw !== 'string') throw new SafeAgentError('gateway_response_missing_content')
     let output: Record<string, unknown>
@@ -153,13 +168,12 @@ Deno.serve(async (request) => {
 
     const outputErrors = validateAgentOutput(payload.agent, output)
     if (outputErrors.length) throw new SafeAgentError('gateway_response_schema_invalid', outputErrors)
-    const inputTokens = integerUsage(gatewayJson.usage?.prompt_tokens)
-    const outputTokens = integerUsage(gatewayJson.usage?.completion_tokens)
+    const inputTokens = accumulatedInputTokens
+    const outputTokens = accumulatedOutputTokens
     if (inputTokens === null || outputTokens === null) throw new SafeAgentError('gateway_usage_missing')
     if (inputTokens > Number(budget.max_input_tokens) || outputTokens > Number(budget.max_output_tokens)) throw new SafeAgentError('gateway_usage_exceeded_limit')
 
-    const reportedCost = Number(gatewayJson.usage?.cost)
-    const actualCost = Number.isFinite(reportedCost) && reportedCost >= 0 ? roundCost(reportedCost) : roundCost(inputTokens * inputPrice + outputTokens * outputPrice)
+    const actualCost = accumulatedCostUsd
     let draft: { series_id: string; episode_id: string } | null = null
     if (payload.agent === 'content_factory') {
       const normalized = contentFactoryDraft(output)
@@ -189,6 +203,7 @@ Deno.serve(async (request) => {
       p_output_tokens: outputTokens,
       p_provider_generation_id: String(gatewayJson.id ?? ''),
       p_knowledge_citations: citations,
+      p_model_calls: modelCalls,
     })
     if (completeError) throw new SafeAgentError(databaseErrorCode(completeError.message))
 
@@ -196,7 +211,20 @@ Deno.serve(async (request) => {
     return json({ run_id: run.run_id, status: 'succeeded', draft, output: recordedOutput }, 200, cors)
   } catch (cause) {
     const failure = cause instanceof SafeAgentError ? cause : new SafeAgentError('agent_run_failed')
-    await admin.rpc('fail_agent_run', { p_run_id: run.run_id, p_error_code: failure.code, p_validation_errors: failure.details })
+    try {
+      const { error: cleanupError } = await admin.rpc('fail_agent_run', {
+        p_run_id: run.run_id,
+        p_error_code: failure.code,
+        p_validation_errors: failure.details,
+        p_actual_cost_usd: accumulatedCostUsd,
+        p_input_tokens: accumulatedInputTokens,
+        p_output_tokens: accumulatedOutputTokens,
+        p_model_calls: modelCalls,
+      })
+      if (cleanupError) console.error('agent_run_cleanup_failed', { run_id: run.run_id, agent: payload.agent })
+    } catch {
+      console.error('agent_run_cleanup_failed', { run_id: run.run_id, agent: payload.agent })
+    }
     console.warn('agent_run_failed', { run_id: run.run_id, agent: payload.agent, error: failure.code })
     return json({ run_id: run.run_id, error: failure.code, details: failure.details }, 502, cors)
   }
@@ -284,7 +312,7 @@ function integerUsage(value: unknown) {
 function roundCost(value: number) { return Math.ceil(value * 1_000_000) / 1_000_000 }
 
 function databaseErrorCode(message = '') {
-  const codes = ['agent_disabled', 'global_agent_budget_disabled', 'agent_daily_budget_exhausted', 'global_daily_budget_exhausted', 'agent_run_already_active', 'pricing_not_configured', 'idempotency_key_reused_with_different_request', 'invalid_idempotency_key', 'actual_cost_exceeded_reservation', 'usage_exceeded_run_limit']
+  const codes = ['agent_disabled', 'global_agent_budget_disabled', 'agent_daily_budget_exhausted', 'global_daily_budget_exhausted', 'agent_run_already_active', 'pricing_not_configured', 'idempotency_key_reused_with_different_request', 'invalid_idempotency_key', 'model_calls_exceeded_limit', 'usage_exceeded_run_limit']
   return codes.find((code) => message.includes(code)) ?? 'agent_run_rejected'
 }
 
@@ -299,4 +327,6 @@ async function sha256(value: string) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
-function opaqueReportingId(userId: string) { return userId.replaceAll('-', '').slice(0, 32) }
+async function opaqueReportingId(userId: string) {
+  return (await sha256(`reporting:${userId}`)).slice(0, 32)
+}

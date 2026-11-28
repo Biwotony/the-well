@@ -63,7 +63,7 @@ Screenshots were captured from the production build at 390, 768, 1024, and 1440 
 
 No product defect was found. Playwright's stitched full-page capture places a fixed mobile tab bar at the first viewport boundary, so an additional real bottom-of-page viewport was captured; it confirmed that the footer remains readable and the fixed navigation does not cover it.
 
-Evidence: `docs/production-activation-screenshots/`
+Evidence: historical captures were reviewed during activation; current evidence is uploaded by CI as `production-verification-evidence` with 30-day retention.
 
 ## Lighthouse
 

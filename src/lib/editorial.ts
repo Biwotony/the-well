@@ -123,6 +123,35 @@ function mutationError(message: string, error: { code?: string } | null) {
   return new Error(message);
 }
 
+function contentFactoryErrorMessage(code: string) {
+  const messages: Record<string, string> = {
+    agent_disabled: "Content Factory is currently disabled by the owner.",
+    global_agent_budget_disabled: "The shared agent budget is currently disabled.",
+    agent_daily_budget_exhausted: "Content Factory has reached its daily spending limit.",
+    global_daily_budget_exhausted: "The shared daily agent budget has been reached.",
+    agent_run_already_active: "Content Factory is already creating another private draft.",
+    pricing_not_configured: "The approved model pricing is not configured.",
+    gateway_401: "The AI gateway credential was rejected.",
+    gateway_403: "The approved AI model is not available to this gateway credential.",
+    gateway_429: "The AI provider is temporarily rate-limiting requests.",
+  };
+  return messages[code] ?? `Content Factory did not run: ${code.replaceAll("_", " ")}.`;
+}
+
+async function readFunctionError(error: unknown) {
+  if (error && typeof error === "object" && "context" in error && error.context instanceof Response) {
+    try {
+      const payload = await error.context.json() as { error?: unknown };
+      if (typeof payload.error === "string" && /^[a-z0-9_]{3,80}$/.test(payload.error)) {
+        return contentFactoryErrorMessage(payload.error);
+      }
+    } catch {
+      // Fall through to the bounded generic message below.
+    }
+  }
+  return "The Content Factory request could not be completed. Check the agent status and try again.";
+}
+
 export async function loadEditorialQueue(): Promise<EditorialQueueItem[]> {
   const supabase = await getSupabaseClient();
   if (!supabase) return [];
@@ -149,7 +178,7 @@ export async function loadEditorialWorkspace(): Promise<EditorialWorkspace> {
   const supabase = await clientOrThrow();
   const [series, episodes, journeys, steps, challenges, audit, agentRuns, contentFactoryBudget] = await Promise.all([
     supabase.from("story_series").select("id,slug,title,summary,featured_quote,cover_url,sensitive_topics,status,origin,updated_at").order("updated_at", { ascending: false }),
-    supabase.from("story_episodes").select("id,series_id,episode_number,title,excerpt,body,reading_minutes,status,origin,updated_at").order("episode_number"),
+    supabase.from("story_episodes").select("id,series_id,episode_number,title,excerpt,reading_minutes,status,origin,updated_at").order("episode_number"),
     supabase.from("journeys").select("id,slug,title,summary,duration_days,status,origin,updated_at").order("updated_at", { ascending: false }),
     supabase.from("journey_steps").select("id,journey_id,step_number,title,description,challenge_id").order("step_number"),
     supabase.from("challenges").select("id,slug,title,prompt,scripture_reference,estimated_minutes,level_required,points_reward,status,origin,updated_at").order("updated_at", { ascending: false }),
@@ -163,13 +192,35 @@ export async function loadEditorialWorkspace(): Promise<EditorialWorkspace> {
 
   return {
     series: (series.data ?? []).map((row) => ({ id: row.id, slug: row.slug, title: row.title, summary: row.summary, featuredQuote: row.featured_quote, coverUrl: row.cover_url, sensitiveTopics: row.sensitive_topics ?? [], status: row.status as ContentStatus, origin: row.origin, updatedAt: row.updated_at })),
-    episodes: (episodes.data ?? []).map((row) => ({ id: row.id, seriesId: row.series_id, episodeNumber: row.episode_number, title: row.title, excerpt: row.excerpt, body: row.body, readingMinutes: row.reading_minutes, status: row.status as ContentStatus, origin: row.origin, updatedAt: row.updated_at })),
+    episodes: (episodes.data ?? []).map((row) => ({ id: row.id, seriesId: row.series_id, episodeNumber: row.episode_number, title: row.title, excerpt: row.excerpt, body: "", readingMinutes: row.reading_minutes, status: row.status as ContentStatus, origin: row.origin, updatedAt: row.updated_at })),
     journeys: (journeys.data ?? []).map((row) => ({ id: row.id, slug: row.slug, title: row.title, summary: row.summary, durationDays: row.duration_days, status: row.status as ContentStatus, origin: row.origin, updatedAt: row.updated_at })),
     steps: (steps.data ?? []).map((row) => ({ id: row.id, journeyId: row.journey_id, stepNumber: row.step_number, title: row.title, description: row.description, challengeId: row.challenge_id })),
     challenges: (challenges.data ?? []).map((row) => ({ id: row.id, slug: row.slug, title: row.title, prompt: row.prompt, scriptureReference: row.scripture_reference, estimatedMinutes: row.estimated_minutes, levelRequired: row.level_required, pointsReward: row.points_reward, status: row.status as ContentStatus, origin: row.origin, updatedAt: row.updated_at })),
     audit: (audit.data ?? []).map((row) => ({ id: row.id, entityTable: row.entity_table as EditorialEntity, entityId: row.entity_id, action: row.action, oldStatus: row.old_status as ContentStatus | null, newStatus: row.new_status as ContentStatus | null, createdAt: row.created_at })),
     agentRuns: (agentRuns.data ?? []).map((row) => ({ id: row.id, agent: row.agent, status: row.status, model: row.model, actualCostUsd: row.actual_cost_usd === null ? null : Number(row.actual_cost_usd), inputTokens: row.input_tokens, outputTokens: row.output_tokens, knowledgeCitations: Array.isArray(row.knowledge_citations) ? row.knowledge_citations : [], errorMessage: row.error_message, createdAt: row.created_at })),
     contentFactoryEnabled: Boolean(contentFactoryBudget.data?.enabled),
+  };
+}
+
+export async function loadEditorialEpisode(id: string): Promise<EditorialEpisode> {
+  const supabase = await clientOrThrow();
+  const { data, error } = await supabase
+    .from("story_episodes")
+    .select("id,series_id,episode_number,title,excerpt,body,reading_minutes,status,origin,updated_at")
+    .eq("id", id)
+    .maybeSingle();
+  if (error || !data) throw new Error("The full episode draft could not be loaded.");
+  return {
+    id: data.id,
+    seriesId: data.series_id,
+    episodeNumber: data.episode_number,
+    title: data.title,
+    excerpt: data.excerpt,
+    body: data.body,
+    readingMinutes: data.reading_minutes,
+    status: data.status as ContentStatus,
+    origin: data.origin,
+    updatedAt: data.updated_at,
   };
 }
 
@@ -192,8 +243,8 @@ export async function requestContentFactoryDraft(brief: string) {
       },
     },
   });
-  if (error) throw new Error("The Content Factory request was rejected. Confirm that the owner enabled the approved model and budgets.");
-  if (data?.error) throw new Error(`Content Factory did not run: ${String(data.error).replaceAll("_", " ")}.`);
+  if (error) throw new Error(await readFunctionError(error));
+  if (typeof data?.error === "string") throw new Error(contentFactoryErrorMessage(data.error));
   return data as { run_id: string; status: string; draft?: { series_id: string; episode_id: string } };
 }
 
@@ -256,6 +307,5 @@ export async function transitionEditorialItem(entity: EditorialEntity, itemId: s
 }
 
 export async function publishEditorialItem(itemId: string) {
-  await transitionEditorialItem("story_series", itemId, "in_review", "approved");
-  return transitionEditorialItem("story_series", itemId, "approved", "published");
+  return transitionEditorialItem("story_series", itemId, "in_review", "published");
 }

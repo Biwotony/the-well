@@ -4,9 +4,8 @@ Status: **Passed** on November 3, 2026.
 
 ## Evidence
 
-- Design source: `docs/design-source-selected.png`
-- Implementation: `docs/pr1-screenshots/mobile-home.png`
-- Side-by-side comparison: `docs/pr1-screenshots/design-comparison.png`
+- Design source and implementation captures were reviewed during PR 1 and are no longer committed to Git.
+- New visual evidence is uploaded by CI as a 30-day `production-verification-evidence` artifact.
 - Comparison viewport: 390 × 844 CSS pixels at DPR 1
 - Additional reviewed views: tablet home at 768 × 1024, desktop home at 1440 × 1000, large desktop home at 1920 × 1080, mobile story at 390 × 844, and desktop story at 1440 × 1000
 

@@ -40,6 +40,7 @@ import {
 } from "./lib/supabase";
 import {
   loadEditorialQueue,
+  loadEditorialEpisode,
   loadEditorialWorkspace,
   publishEditorialItem,
   requestContentFactoryDraft,
@@ -1337,6 +1338,18 @@ function EditorialWorkspaceManager({ userId }: { userId: string }) {
     }
   };
 
+  const openEpisodeEditor = async (episode: EditorialEpisode) => {
+    setBusy(true);
+    setError("");
+    try {
+      setForm({ kind: "episode", item: await loadEditorialEpisode(episode.id) });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The full episode draft could not be loaded.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (!workspace && !error) return <section className="web-studio-panel"><p role="status">Loading the protected editorial workspace…</p></section>;
 
   return (
@@ -1358,7 +1371,7 @@ function EditorialWorkspaceManager({ userId }: { userId: string }) {
         {workspace.series.length === 0 ? <StudioEmpty text="No stories have been created yet." /> : workspace.series.map((series) => <article className="studio-content-card" key={series.id}>
           <div className="studio-content-heading"><div><span className={`status ${series.status === "published" ? "published" : series.status === "in_review" ? "review" : "draft"}`}>{statusLabel(series.status)}</span><h3>{series.title}</h3><p>{series.summary}</p></div><LifecycleControls busy={busy} entity="story_series" id={series.id} status={series.status} onTransition={transition} /></div>
           <div className="studio-card-actions">{series.status === "draft" ? <button className="secondary-button" onClick={() => setForm({ kind: "series", item: series })}>Edit story</button> : null}<button className="secondary-button" onClick={() => setForm({ kind: "episode", parentId: series.id })}>Add episode</button>{series.status !== "published" ? <details className="studio-preview"><summary>Secure preview</summary><blockquote>{series.featuredQuote ?? series.summary}</blockquote></details> : null}</div>
-          <div className="studio-subitems">{workspace.episodes.filter((episode) => episode.seriesId === series.id).map((episode) => <div className="studio-subitem" key={episode.id}><div><small>Episode {episode.episodeNumber} · {statusLabel(episode.status)}</small><strong>{episode.title}</strong><span>{episode.excerpt}</span></div><div>{episode.status === "draft" ? <button className="web-text-button" onClick={() => setForm({ kind: "episode", item: episode })}>Edit</button> : null}<LifecycleControls compact busy={busy} entity="story_episodes" id={episode.id} status={episode.status} onTransition={transition} /></div></div>)}</div>
+          <div className="studio-subitems">{workspace.episodes.filter((episode) => episode.seriesId === series.id).map((episode) => <div className="studio-subitem" key={episode.id}><div><small>Episode {episode.episodeNumber} · {statusLabel(episode.status)}</small><strong>{episode.title}</strong><span>{episode.excerpt}</span></div><div>{episode.status === "draft" ? <button className="web-text-button" disabled={busy} onClick={() => void openEpisodeEditor(episode)}>Edit</button> : null}<LifecycleControls compact busy={busy} entity="story_episodes" id={episode.id} status={episode.status} onTransition={transition} /></div></div>)}</div>
         </article>)}
       </div> : null}
 

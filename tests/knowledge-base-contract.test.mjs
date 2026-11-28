@@ -57,6 +57,17 @@ test("embedding worker requires a dedicated ingestion secret", async () => {
   assert.match(source, /Number\.isFinite\(requestedLimit\)/);
   assert.match(source, /rpc\('claim_kb_embedding_chunks'/);
   assert.match(source, /Math\.min\(Math\.trunc\(requestedLimit\), 5\)/);
+  assert.match(source, /return json\(\{ error: 'claim_failed' \}, 500\)/);
+  assert.doesNotMatch(source, /return json\(\{ error: error\.message/);
+  assert.match(source, /recordedCode = 'claim_cleanup_failed'/);
+});
+
+test("vector retrieval preserves HNSW candidate ordering before policy reranking", async () => {
+  const migration = await readFile(projectFile("supabase/migrations/20261128120000_harden_agent_runtime_recovery.sql"), "utf8");
+  assert.match(migration, /with candidate_chunks as materialized/i);
+  assert.match(migration, /order by c\.embedding operator\(extensions\.<=>\) query_embedding/i);
+  assert.match(migration, /limit greatest\(3, least\(coalesce\(match_count, 8\), 25\) \* 3\)/i);
+  assert.match(migration, /join public\.kb_documents d on d\.id = c\.document_id/i);
 });
 
 test("agent retrieval is production-only and cannot bypass draft publication", async () => {

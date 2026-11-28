@@ -29,7 +29,7 @@ The browser sends no anonymous completion or reflection writes. Story check-ins,
 | Layer | Default | Cost posture |
 | --- | --- | --- |
 | Web app | React 19 + Vite 8 + TypeScript | Open source |
-| Hosting | Vercel Hobby | Production is connected to `ourhonestdays.com` |
+| Hosting | Cloudflare-backed OpenAI Sites | Production is connected to `ourhonestdays.com` |
 | Database/Auth | Supabase Free | Magic Link, Postgres, RLS, Edge Functions, Cron |
 | Images | Project-owned generated assets | No runtime image API cost |
 | AI | Vercel AI Gateway-compatible endpoint | Disabled until an explicit model, key, and per-agent budget are configured |
@@ -88,7 +88,7 @@ pnpm test:sites
 - [PR 5 AI activation report](docs/PR5_AI_ACTIVATION_REPORT.md)
 - [PR 9 final verification and first trial plan](docs/PR9_FINAL_VERIFICATION_AND_TRIAL_PLAN.md)
 - [Deployment runbook](docs/DEPLOYMENT.md)
-- [Selected visual source](docs/design-source-selected.png)
+- The selected visual direction is documented in [AGENTS.md](AGENTS.md); large design-source binaries are retained in temporary review artifacts rather than Git.
 
 ## Repository map
 

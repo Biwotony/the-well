@@ -225,7 +225,7 @@ function validateAgainstSchema(value: unknown, schema: JsonObject, path: string,
   }
   if (type === "string") {
     if (typeof value !== "string") { errors.push(`${path}:expected_string`); return; }
-    if (value.length < Number(schema.minLength ?? 0)) errors.push(`${path}:too_short`);
+    if (value.trim().length < Number(schema.minLength ?? 0)) errors.push(`${path}:too_short`);
     if (value.length > Number(schema.maxLength ?? Infinity)) errors.push(`${path}:too_long`);
     if (Array.isArray(schema.enum) && !schema.enum.includes(value)) errors.push(`${path}:invalid_choice`);
     return;

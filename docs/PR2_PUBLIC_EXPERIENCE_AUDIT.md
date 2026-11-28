@@ -9,7 +9,7 @@ Feature branch: `codex/public-story-experience`
 
 This audit covers anonymous discovery, published story reading, episodic navigation, interactive reflection, public challenges, and public journeys. It reviews the merged PR 1 responsive foundation, the checked-in Supabase schema, and the connected production project `najwlozwzcvlbwkbrmxt` using read-only inspection.
 
-Baseline screenshots captured during this audit are stored in `docs/pr2-screenshots/00-baseline-discovery.png` and `docs/pr2-screenshots/01-baseline-reader.png`.
+Baseline screenshots were captured and reviewed during this audit. Large image evidence is no longer committed; current captures are uploaded by CI as a 30-day artifact.
 
 Repository guidance found and followed: `AGENTS.md`. No `CONTRIBUTING.md`, `CONTRIBUTING` variant, or other contributor instruction file was present.
 
@@ -152,7 +152,7 @@ See [the complete Lighthouse results](PR2_LIGHTHOUSE_RESULTS.md), [durable measu
 
 The ordinary local production-mode preview is unconfigured for Supabase and displays the honest empty state; this run does not re-certify the live database's contents or policies. The existing read-only production findings above remain historical audit evidence. Query-error and loading variants were not independently captured in the final screenshot set. Lighthouse found no scored accessibility violations in the six tested states. Manual assistive-technology and full-journey accessibility checks remain outside that evidence; these scores do not establish complete conformance. Structured editorial question choices, story-specific Scripture, category taxonomy, and durable account progress remain outside this implementation.
 
-See [the complete screenshot review](PR2_VISUAL_REVIEW.md) and [capture measurements](pr2-screenshots/verification.json).
+See [the complete screenshot review](PR2_VISUAL_REVIEW.md). Current capture measurements are available in the CI verification artifact.
 
 ## Out of scope
 

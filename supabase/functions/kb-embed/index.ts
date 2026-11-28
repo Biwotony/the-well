@@ -30,7 +30,10 @@ Deno.serve(async (request) => {
     batch_size: limit,
   })
 
-  if (error) return json({ error: error.message }, 500)
+  if (error) {
+    console.error('kb_embedding_claim_failed', { code: safePostgresCode(error.code) })
+    return json({ error: 'claim_failed' }, 500)
+  }
   let processed = 0
   const failures: Array<{ id: number; error: string }> = []
 
@@ -50,12 +53,18 @@ Deno.serve(async (request) => {
       processed++
     } catch (cause) {
       const code = safeErrorCode(cause)
-      await db.rpc('fail_kb_embedding_chunk', {
-        p_id: chunk.id,
-        p_claim_token: chunk.claim_token,
-        p_error_code: code,
-      })
-      failures.push({ id: chunk.id, error: code })
+      let recordedCode = code
+      try {
+        const { error: cleanupError } = await db.rpc('fail_kb_embedding_chunk', {
+          p_id: chunk.id,
+          p_claim_token: chunk.claim_token,
+          p_error_code: code,
+        })
+        if (cleanupError) recordedCode = 'claim_cleanup_failed'
+      } catch {
+        recordedCode = 'claim_cleanup_failed'
+      }
+      failures.push({ id: chunk.id, error: recordedCode })
     }
   }
 
@@ -88,6 +97,10 @@ function safeErrorCode(cause: unknown) {
   const message = cause instanceof Error ? cause.message : String(cause)
   const allowed = ['embedding_dimension_mismatch', 'stale_or_failed_embedding_claim']
   return allowed.includes(message) ? message : 'embedding_generation_failed'
+}
+
+function safePostgresCode(value: unknown) {
+  return typeof value === 'string' && /^[0-9A-Z]{5}$/.test(value) ? value : 'unknown'
 }
 
 async function secretsMatch(candidate: string, expected: string) {
