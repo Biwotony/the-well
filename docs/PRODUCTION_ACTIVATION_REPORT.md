@@ -50,7 +50,7 @@ The twelve legacy public-schema tables remain isolated from `anon` and `authenti
 
 ## Administrator
 
-- Approved email: `tonycheruiyot30@gmail.com`
+- The owner approved the identity privately.
 - Supabase Auth user: present and email-confirmed.
 - Database authorization: `admin`, granted through the auditable `public.user_roles` system.
 - Production Auth Site URL: `https://ourhonestdays.com`.

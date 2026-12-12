@@ -47,7 +47,7 @@ The owner confirmed that `ourhonestdays.com` was already purchased and authorize
 
 After a deployment exists and before testing a real editor, add only the exact HTTPS callback required by the verified Site origin to Supabase Auth's redirect allowlist. Inspect existing shared-project URL configuration before making a change. Do not replace another application's Site URL or broaden the allowlist with wildcards.
 
-The approved administrator identity is `tonycheruiyot30@gmail.com`. Production currently has no matching Auth user and no `user_roles` row. Bootstrap that exact user through an auditable administrative procedure with public signup disabled, then grant `admin` in `public.user_roles`. Do not hardcode the email into frontend authorization logic.
+Confirm the approved administrator identity privately with the owner. Production currently has no matching Auth user and no `user_roles` row. Bootstrap that exact user through an auditable administrative procedure with public signup disabled, then grant `admin` in `public.user_roles`. Do not hardcode the email into frontend authorization logic.
 
 The Supabase dashboard user-provisioning screen did not finish loading during PR 4, so no account or role was created. Real Magic Link delivery, callback, restoration and logout must remain blocked until provisioning succeeds.
 

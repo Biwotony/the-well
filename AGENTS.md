@@ -8,6 +8,14 @@
 - Preserve candid documentary photography, cream/charcoal/clay color, expressive serif headlines, human editorial copy, and a restrained mineral/moss journey section.
 - The story remains visually dominant. Progress and levels support the story; they must not turn the product into a gamified dashboard.
 
+## Reading motion
+
+- Use a brief branded loading state that lasts only while content loads, a gentle entrance as sections scroll into view, and a quiet article progress line. Keep native scrolling, immediate reading access and a reduced-motion alternative. Help readers return through relevant stories and a simple practice.
+
+## Public reader copy
+
+- Keep approval steps, consent checklists, moderation and editor workflow claims off reader pages, metadata, footers and public invitations. Keep editorial safeguards and their controls in the private workspace.
+
 ## Landing-Page Copy Rhythm
 
 - Use flowing, complete sentences with a natural editorial cadence. Never use staccato fragment formulas such as “All the X. None of the Y.”, “It’s not X. It’s Y.”, repeated “No X. No Y. No Z.” lines, or stacked one-word adjective slogans.

@@ -23,7 +23,7 @@ This is a release blocker for Gate B and Gate C, not a blocker for the Gate A en
 
 ## Approved administrator identity
 
-The owner approved `tonycheruiyot30@gmail.com` for the initial administrator account. A read-only production query found no matching row in `auth.users`, and `public.user_roles` remains empty. No account, Magic Link, role or Auth configuration was created or changed during this audit. The email is recorded as the approved identity, not as a completed authentication test.
+The owner chose the initial administrator account privately. A read-only production query found no matching row in `auth.users`, and `public.user_roles` remains empty. No account, Magic Link, role or Auth configuration was created or changed during this audit. That identity still needed an authentication test at the time of this review.
 
 ## Pending migration review
 

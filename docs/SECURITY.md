@@ -31,7 +31,7 @@ Members and moderators cannot publish because the content policies require the e
 
 ## Authentication and authorization
 
-The browser restores the local session, validates it with `auth.getUser()`, then reads the caller's own row from `user_roles`. Missing sessions, expired links, invalid links, member/moderator roles, role-query failures, loading, and sign-out have explicit UI states. The approved administrator is `tonycheruiyot30@gmail.com`; production activation work verified the account and editorial access separately. PR 5 does not change roles or authentication configuration.
+The browser restores the local session, validates it with `auth.getUser()`, then reads the caller's own row from `user_roles`. Missing sessions, expired links, invalid links, member/moderator roles, role-query failures, loading, and sign-out have explicit UI states. Production activation verified the privately approved account and editorial access separately. PR 5 does not change roles or authentication configuration.
 
 ## Launch checklist
 

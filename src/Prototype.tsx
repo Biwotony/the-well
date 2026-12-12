@@ -73,12 +73,14 @@ import {
 import { demoChallenges, demoEpisodes, demoJourneys, demoJourneySteps, demoPublicContentRepository, demoSeries } from "./lib/public-content-fixtures";
 
 type RootScreen = "home" | "stories" | "journey" | "studio";
-type WebsiteScreen = RootScreen | "story" | "practice" | "submission";
+type WebsiteScreen = RootScreen | "story" | "practice" | "submission" | "privacy" | "missing";
 type PrototypeMode = "website" | "device";
 
 type WebsiteRoute =
   | { screen: "home" }
-  | { screen: "stories" }
+  | { screen: "stories"; room?: string }
+  | { screen: "privacy" }
+  | { screen: "missing" }
   | { screen: "story"; seriesSlug: string; episodeNumber: number }
   | { screen: "journey"; journeySlug?: string }
   | { screen: "practice"; challengeSlug: string }
@@ -328,15 +330,6 @@ export default function Prototype({ mode = "device" }: { mode?: PrototypeMode })
     };
   }
 
-  function submissionScreen(): FlowScreen {
-    return {
-      id: "share-story",
-      headerHeight: 58,
-      header: (flow) => <ScreenHeader title="Share your story" onBack={flow.pop} />,
-      render: (flow) => <SubmissionScreen onDone={flow.pop} />,
-    };
-  }
-
   function HomeScreen({
     flow,
     practiceComplete: isComplete,
@@ -424,9 +417,6 @@ export default function Prototype({ mode = "device" }: { mode?: PrototypeMode })
             </Carousel>
           </section>
 
-          <button className="share-story-button" onClick={() => flow.push(submissionScreen())}>
-            <ReaderIcon /> Share a story safely
-          </button>
         </main>
       </MobileScroll>
     );
@@ -439,7 +429,7 @@ export default function Prototype({ mode = "device" }: { mode?: PrototypeMode })
           <PageIntro
             kicker="Discover"
             title="Stories that make room for truth."
-            body="Every published story is human-reviewed for consent, care, and safety."
+            body="Choose a story that speaks to what you’re living through today."
           />
           <div className="search-field" role="search">
             <MagnifyingGlassIcon aria-hidden="true" />
@@ -464,9 +454,6 @@ export default function Prototype({ mode = "device" }: { mode?: PrototypeMode })
               </button>
             ))}
           </div>
-          <button className="share-story-button" onClick={() => flow.push(submissionScreen())}>
-            <ReaderIcon /> Submit your story for review
-          </button>
         </main>
       </MobileScroll>
     );
@@ -556,7 +543,7 @@ export default function Prototype({ mode = "device" }: { mode?: PrototypeMode })
           <PageIntro
             kicker="Editorial studio"
             title="Nothing publishes itself."
-            body="AI can research, recommend, and draft. A human editor must approve every public change."
+            body="Sign in with your editorial account to manage the library."
           />
           <div className="studio-banner">
             <LockClosedIcon />
@@ -666,31 +653,102 @@ type ResponsiveWebsiteProps = {
 };
 
 const rooms = [
-  {
-    name: "The Marriage Room",
-    description: "Communication, intimacy, conflict, companionship, and the seasons that change us.",
-    accent: "clay",
-    number: "01",
-  },
-  {
-    name: "The Becoming Room",
-    description: "Identity, confidence, purpose, aging, and the brave work of beginning again.",
-    accent: "marigold",
-    number: "02",
-  },
-  {
-    name: "The Connection Room",
-    description: "Singlehood, friendship, family, divorce, widowhood, and the places we belong.",
-    accent: "mineral",
-    number: "03",
-  },
-  {
-    name: "The Faith Room",
-    description: "Scripture, prayer, reflection, and faith sturdy enough for honest questions.",
-    accent: "moss",
-    number: "04",
-  },
+  { id: "marriage", name: "The Marriage Room", accent: "clay", number: "01",
+    description: "For the moments when you miss the person sitting beside you.",
+    topics: /conflict|marriage|intimacy|cheating|conversation|closeness|betrayal/i },
+  { id: "becoming", name: "The Becoming Room", accent: "marigold", number: "02",
+    description: "For finding your footing when life changes shape.",
+    topics: /begin|grief|identity|purpose|loss|growth/i },
+  { id: "connection", name: "The Connection Room", accent: "mineral", number: "03",
+    description: "For learning how to stay close and when to step back.",
+    topics: /boundar|distance|repair|belong|connection|friendship/i },
+  { id: "faith", name: "The Faith Room", accent: "moss", number: "04",
+    description: "For the questions you still carry after you pray.",
+    topics: /faith|grace|prayer|forgive|scripture|Christian/i },
 ];
+
+type Navigate = (route: WebsiteRoute) => void;
+
+function storyPath(story: PublicStorySeries, episodeNumber = 1): WebsiteRoute {
+  return { screen: "story", seriesSlug: story.slug, episodeNumber };
+}
+
+function routeHref(route: WebsiteRoute) {
+  const params = new URLSearchParams();
+  if (route.screen === "stories" && route.room) params.set("room", route.room);
+  if (isLocalDemoRequested()) params.set("content", "demo");
+  return websiteRoutePath(route) + (params.size ? "?" + params : "");
+}
+
+function RouteLink({ to, navigate, children, ...props }: {
+  to: WebsiteRoute; navigate: Navigate; children: ReactNode; className?: string;
+  "aria-current"?: "page"; "aria-label"?: string;
+}) {
+  return <a {...props} href={routeHref(to)} onClick={(event) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
+    event.preventDefault();
+    navigate(to);
+  }}>{children}</a>;
+}
+
+const supportEmail = import.meta.env.VITE_SUPPORT_EMAIL?.trim();
+const conversationSlugs = ["when-a-hard-conversation-needs-more-grace", "when-conflict-becomes-the-only-language-you-share"];
+const defaultImage = "/assets/the-well/hero-learning-to-stay.webp";
+
+function cover(story: PublicStorySeries) {
+  return story.coverUrl ?? (story.slug === "the-courage-to-begin-again" ? "/assets/the-well/story-grace-in-the-quiet.webp" : defaultImage);
+}
+
+function ReadingLine() {
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = bar.current;
+    const story = el?.closest("main")?.querySelector(".web-reader-body");
+    if (!el || !story) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const rect = story.getBoundingClientRect();
+      const depth = (window.innerHeight * 0.8 - rect.top) / Math.max(1, rect.height);
+      el.style.transform = `scaleX(${Math.min(1, Math.max(0, depth))})`;
+    };
+    const tick = () => { if (!frame) frame = requestAnimationFrame(update); };
+    const resize = new ResizeObserver(tick);
+    resize.observe(story);
+    window.addEventListener("scroll", tick, { passive: true });
+    window.addEventListener("resize", tick);
+    update();
+    return () => {
+      resize.disconnect();
+      window.removeEventListener("scroll", tick);
+      window.removeEventListener("resize", tick);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+  return <div ref={bar} className="reading-line" aria-hidden="true" />;
+}
+
+function StoryText({ body }: { body: string }) {
+  return <>{body.split(/\n\s*\n/).filter(Boolean).map((text, index) => {
+    if (/^Reflection questions\s*:?\s*$/i.test(text)) return <h2 className="reflection-heading" key={index}>Reflection questions</h2>;
+    const lines = text.trim().split(/\r?\n/);
+    if (lines.every(line => /^\d+[.)]\s+/.test(line))) {
+      return <ol className="reflection-list" start={Number.parseInt(lines[0], 10)} key={index}>
+        {lines.map((line, i) => <li key={i}>{line.replace(/^\d+[.)]\s+/, "")}</li>)}
+      </ol>;
+    }
+    return <p key={index}>{text}</p>;
+  })}</>;
+}
+
+function CopyLink({ path, label }: { path: string; label: string }) {
+  const [message, setMessage] = useState("");
+  const link = "https://ourhonestdays.com" + path;
+  return <div className="copy-link"><button type="button" className="web-text-button" onClick={async () => {
+    try { await navigator.clipboard.writeText(link); setMessage("Link copied"); }
+    catch { setMessage(link); }
+  }}>{label}</button>{message && <span role="status">{message}</span>}</div>;
+}
 
 const emptyCatalog: PublicContentCatalog = { series: [], challenges: [], journeys: [] };
 
@@ -709,19 +767,27 @@ function isLocalDemoRequested() {
 }
 
 function readWebsiteRoute(): WebsiteRoute {
-  const parts = window.location.pathname.split("/").filter(Boolean).map(decodeURIComponent);
-  if (parts[0] === "stories" && parts[1] && parts[2] === "episodes" && Number(parts[3])) {
+  let parts: string[];
+  try { parts = window.location.pathname.split("/").filter(Boolean).map(decodeURIComponent); }
+  catch { return { screen: "missing" }; }
+  if (!parts.length) return { screen: "home" };
+  if (parts.length === 4 && parts[0] === "stories" && parts[2] === "episodes" && /^[1-9]\d{0,5}$/.test(parts[3])) {
     return { screen: "story", seriesSlug: parts[1], episodeNumber: Number(parts[3]) };
   }
-  if (parts[0] === "stories") return { screen: "stories" };
-  if (parts[0] === "journeys") return { screen: "journey", journeySlug: parts[1] };
-  if (parts[0] === "challenges" && parts[1]) return { screen: "practice", challengeSlug: parts[1] };
-  if (parts[0] === "studio") return { screen: "studio" };
-  if (parts[0] === "share") return { screen: "submission" };
-  return { screen: "home" };
+  if (parts[0] === "stories" && parts.length === 1) {
+    const id = new URLSearchParams(window.location.search).get("room");
+    return { screen: "stories", room: rooms.find(room => room.id === id)?.id };
+  }
+  if (parts[0] === "journeys" && parts.length <= 2) return { screen: "journey", journeySlug: parts[1] };
+  if (parts[0] === "challenges" && parts.length === 2) return { screen: "practice", challengeSlug: parts[1] };
+  if (parts.length === 1 && parts[0] === "studio") return { screen: "studio" };
+  if (parts.length === 1 && parts[0] === "privacy") return { screen: "privacy" };
+  if (parts.length === 1 && parts[0] === "share") return { screen: "submission" };
+  return { screen: "missing" };
 }
 
 function websiteRoutePath(route: WebsiteRoute) {
+  if (route.screen === "privacy") return "/privacy";
   if (route.screen === "stories") return "/stories";
   if (route.screen === "story") return `/stories/${encodeURIComponent(route.seriesSlug)}/episodes/${route.episodeNumber}`;
   if (route.screen === "journey") return route.journeySlug ? `/journeys/${encodeURIComponent(route.journeySlug)}` : "/journeys";
@@ -764,6 +830,7 @@ function ResponsiveWebsite({
   const [episodesBySeries, setEpisodesBySeries] = useState<Record<string, PublicStoryEpisode[]>>(() => demoMode
     ? Object.fromEntries(demoSeries.map((series) => [series.id, demoEpisodes.filter((episode) => episode.seriesId === series.id)]))
     : {});
+  const [episodeErrors, setEpisodeErrors] = useState<Set<string>>(() => new Set());
   const [stepsByJourney, setStepsByJourney] = useState<Record<string, PublicJourneyStep[]>>(() => demoMode
     ? Object.fromEntries(demoJourneys.map((journey) => [journey.id, demoJourneySteps.filter((step) => step.journeyId === journey.id)]))
     : {});
@@ -771,14 +838,14 @@ function ResponsiveWebsite({
   const completeChallenge = (id: string) => setCompletedChallenges((current) => new Set(current).add(id));
 
   useEffect(() => {
-    const onPopState = () => setRoute(readWebsiteRoute());
+    const onPopState = () => { setMenuOpen(false); setRoute(readWebsiteRoute()); };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
   useEffect(() => {
     if (demoMode) return;
-    void getPublicContentRepository().then(setRepository);
+    void getPublicContentRepository().then(setRepository).catch(() => setContent({ catalog: emptyCatalog, loading: false, error: "Connection failed" }));
   }, [demoMode]);
 
   useEffect(() => {
@@ -807,7 +874,7 @@ function ResponsiveWebsite({
     if (!repository || !selectedSeries || episodesBySeries[selectedSeries.id]) return;
     void repository.loadEpisodes(selectedSeries.id).then((episodes) => {
       setEpisodesBySeries((current) => ({ ...current, [selectedSeries.id]: episodes }));
-    }).catch(() => setEpisodesBySeries((current) => ({ ...current, [selectedSeries.id]: [] })));
+    }).catch(() => setEpisodeErrors((current) => new Set(current).add(selectedSeries.id)));
   }, [episodesBySeries, repository, selectedSeries]);
 
   useEffect(() => {
@@ -818,11 +885,13 @@ function ResponsiveWebsite({
   }, [repository, selectedJourney, stepsByJourney]);
 
   const navigate = (next: WebsiteRoute) => {
-    const query = demoMode ? "?content=demo" : "";
-    window.history.pushState({}, "", `${websiteRoutePath(next)}${query}`);
+    window.history.pushState({}, "", routeHref(next));
     setRoute(next);
     setMenuOpen(false);
-    window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    window.requestAnimationFrame(() => {
+      document.getElementById("main-content")?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: "instant" });
+    });
   };
 
   const screen = routeScreen(route);
@@ -836,9 +905,14 @@ function ResponsiveWebsite({
     : undefined;
 
   useEffect(() => {
+    const robots = document.querySelector('meta[name="robots"]');
+    const visible = !demoMode && (screen === "home" || screen === "stories" || (route.screen === "journey" && (!route.journeySlug || selectedJourney)) || selectedEpisode || selectedChallenge);
+    robots?.setAttribute("content", visible ? "index, follow" : "noindex, nofollow, noarchive");
     if (demoMode) return;
     const names: Record<WebsiteScreen, string> = {
-      home: "Our Honest Days — Real stories rooted in faith",
+      home: "Our Honest Days — Christian stories for relationships and change",
+      privacy: "Privacy and contact — Our Honest Days",
+      missing: "Page unavailable — Our Honest Days",
       stories: "Stories — Our Honest Days",
       story: selectedEpisode ? `${selectedEpisode.title} — Our Honest Days` : "Story — Our Honest Days",
       journey: selectedJourney ? `${selectedJourney.title} — Our Honest Days` : "Guided journeys — Our Honest Days",
@@ -847,11 +921,19 @@ function ResponsiveWebsite({
       submission: "Story submissions — Our Honest Days",
     };
     const canonical = `https://ourhonestdays.com${websiteRoutePath(route)}`;
+    const description = selectedSeries?.summary ?? selectedJourney?.summary ?? (screen === "journey"
+      ? "Try a five-minute listening practice and two readings about difficult conversations."
+      : "Read Christian stories about relationships, grief, forgiveness and beginning again, with space to reflect in private.");
+    const image = selectedSeries ? cover(selectedSeries) : content.catalog.series[0] ? cover(content.catalog.series[0]) : defaultImage;
+    document.querySelector('meta[name="description"]')?.setAttribute("content", description);
+    document.querySelector('meta[property="og:description"]')?.setAttribute("content", description);
+    document.querySelector('meta[property="og:image"]')?.setAttribute("content", new URL(image, canonical).href);
+    document.querySelector('meta[property="og:type"]')?.setAttribute("content", selectedEpisode ? "article" : "website");
     document.title = names[screen];
     document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute("href", canonical);
     document.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.setAttribute("content", names[screen]);
     document.querySelector<HTMLMetaElement>('meta[property="og:url"]')?.setAttribute("content", canonical);
-  }, [demoMode, route, screen, selectedChallenge, selectedEpisode, selectedJourney]);
+  }, [content.catalog.series, demoMode, route, screen, selectedChallenge, selectedEpisode, selectedJourney, selectedSeries]);
 
   return (
     <div className="web-app">
@@ -867,20 +949,23 @@ function ResponsiveWebsite({
         onSignOut={onSignOut}
       />
 
-      <div id="main-content">
+      <div id="main-content" tabIndex={-1}>
+        {screen === "privacy" && <ReaderPrivacy />}
+        {screen === "missing" && <main className="web-page web-container"><h1>This page is unavailable.</h1><RouteLink className="web-text-button" to={{ screen: "stories" }} navigate={navigate}>Browse the stories</RouteLink></main>}
         {screen === "home" ? (
           <WebsiteHome
             catalog={content.catalog}
             error={content.error}
             loading={content.loading}
             onNavigate={navigate}
-            onSignIn={() => onAuthOpenChange(true)}
             practiceComplete={Boolean(featuredChallenge && completedChallenges.has(featuredChallenge.id))}
           />
         ) : null}
-        {screen === "stories" ? <WebsiteStories catalog={content.catalog} error={content.error} loading={content.loading} onNavigate={navigate} /> : null}
+        {screen === "stories" ? <WebsiteStories roomId={route.screen === "stories" ? route.room : undefined} catalog={content.catalog} error={content.error} loading={content.loading} onNavigate={navigate} /> : null}
         {screen === "journey" ? (
           <WebsiteJourney
+            series={content.catalog.series}
+            error={content.error}
             challenges={content.catalog.challenges}
             completedChallenges={completedChallenges}
             journey={selectedJourney}
@@ -904,6 +989,8 @@ function ResponsiveWebsite({
         ) : null}
         {screen === "story" ? (
           <WebsiteStoryReader
+            stories={content.catalog.series}
+            error={content.error || (selectedSeries && episodeErrors.has(selectedSeries.id) ? "Episode unavailable" : null)}
             key={route.screen === "story" ? `${route.seriesSlug}-${route.episodeNumber}` : "reader"}
             currentEpisodeNumber={route.screen === "story" ? route.episodeNumber : 1}
             episodes={selectedSeries ? episodesBySeries[selectedSeries.id] : undefined}
@@ -1002,7 +1089,7 @@ function SiteHeader({
     { id: "home" as const, label: "Discover", route: { screen: "home" } as WebsiteRoute },
     { id: "stories" as const, label: "Stories", route: { screen: "stories" } as WebsiteRoute },
     { id: "journey" as const, label: "Journeys", route: { screen: "journey" } as WebsiteRoute },
-    { id: "studio" as const, label: "Studio", route: { screen: "studio" } as WebsiteRoute },
+    ...(auth.status === "authorized" ? [{ id: "studio" as const, label: "Studio", route: { screen: "studio" } as WebsiteRoute }] : []),
   ];
   const signedIn = auth.status === "authorized" || auth.status === "unauthorized";
   const checkingAccess = auth.status === "loading";
@@ -1012,23 +1099,18 @@ function SiteHeader({
   return (
     <header className="web-header">
       <div className="web-container web-header-inner">
-        <button className="web-brand" onClick={() => onNavigate({ screen: "home" })}>
-          <span>OUR HONEST DAYS</span>
-          <small>Stories for the becoming</small>
-        </button>
+        <RouteLink className="web-brand" to={{ screen: "home" }} navigate={onNavigate}>
+          <Sunrise /><span>OUR HONEST DAYS</span>
+        </RouteLink>
         <nav className="web-nav" aria-label="Primary navigation">
-          {navigation.map((item) => (
-            <button
-              key={item.id}
-              className={active === item.id ? "active" : undefined}
-              onClick={() => onNavigate(item.route)}
-            >
-              {item.label}
-            </button>
-          ))}
+          {navigation.map((item) => {
+            const current = active === item.id || (active === "story" && item.id === "stories");
+            return <RouteLink key={item.id} className={current ? "active" : undefined} aria-current={current ? "page" : undefined} to={item.route} navigate={onNavigate}>{item.label}</RouteLink>;
+          })}
         </nav>
         <div className="web-header-actions">
-          <button className="web-sign-in" disabled={checkingAccess} onClick={handleAuthAction}><PersonIcon /> {authLabel}</button>
+          {signedIn || active === "studio" ? <button className="web-sign-in" disabled={checkingAccess} onClick={handleAuthAction}><PersonIcon /> {authLabel}</button> :
+            <RouteLink className="web-sign-in" to={{ screen: "privacy" }} navigate={onNavigate}>About us</RouteLink>}
           <button
             className="web-menu-button"
             aria-controls="web-mobile-menu"
@@ -1042,59 +1124,63 @@ function SiteHeader({
       </div>
       <nav id="web-mobile-menu" className="web-mobile-menu" data-open={menuOpen ? "true" : "false"} aria-label="Mobile navigation">
         {navigation.map((item) => (
-          <button key={item.id} onClick={() => onNavigate(item.route)}>{item.label}</button>
+          <RouteLink key={item.id} to={item.route} navigate={onNavigate}>{item.label}</RouteLink>
         ))}
-        <button disabled={checkingAccess} onClick={handleAuthAction}>{authLabel}</button>
+        <RouteLink to={{ screen: "privacy" }} navigate={onNavigate}>About and privacy</RouteLink>
+        {signedIn && <button onClick={handleAuthAction}>{authLabel}</button>}
       </nav>
     </header>
   );
 }
 
-function WebsiteHome({ catalog, error, loading, onNavigate, onSignIn, practiceComplete }: {
+function Sunrise() {
+  return <svg className="sunrise" width="36" height="28" viewBox="0 0 42 32" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+    <path d="M2 25h38M8 30h26" /><path d="M10 24a11 11 0 0 1 22 0" fill="currentColor" />
+    <path d="M21 2v6m-10-4 3 6M3 11l5 4M31 4l-3 6m11 1-5 4" />
+  </svg>;
+}
+
+function WebsiteHome({ catalog, error, loading, onNavigate, practiceComplete }: {
   catalog: PublicContentCatalog;
   error: string | null;
   loading: boolean;
-  onNavigate: (route: WebsiteRoute) => void;
-  onSignIn: () => void;
+  onNavigate: Navigate;
   practiceComplete: boolean;
 }) {
   const featured = catalog.series[0];
   const challenge = catalog.challenges[0];
   const journey = catalog.journeys[0];
+  const more = catalog.series.slice(1, 4);
 
   return (
     <main className="web-home" data-testid="home-screen">
       <section className="web-hero web-section">
-        <div className="web-container web-hero-grid">
+        {featured ? <div className="web-container web-hero-grid">
           <div className="web-hero-copy">
-            <p className="kicker">{featured ? "Featured published story" : "Stories for the becoming"}</p>
-            <blockquote>{featured?.featuredQuote ? `“${featured.featuredQuote}”` : "Honest stories can make room for faith, tenderness, and the courage to keep growing."}</blockquote>
-            <p className="web-hero-intro">Honest stories for relationships, identity, intimacy, faith, and the chapters no one prepared you for.</p>
+            <p className="kicker hero-kicker">The featured story</p>
+            <blockquote>{featured.featuredQuote ? `“${featured.featuredQuote}”` : featured.title}</blockquote>
             <div className="web-hero-actions">
-              {featured ? <button className="primary-button clay" onClick={() => onNavigate({ screen: "story", seriesSlug: featured.slug, episodeNumber: 1 })}>Read this story <ArrowRightIcon /></button> : null}
-              <button className="web-text-button" onClick={() => onNavigate({ screen: "stories" })}>Explore published stories</button>
+              <RouteLink className="primary-button clay" to={storyPath(featured)} navigate={onNavigate}><ReaderIcon />Read this story</RouteLink>
+              <RouteLink className="web-text-button" to={{ screen: "stories" }} navigate={onNavigate}>All stories</RouteLink>
             </div>
           </div>
-          {featured ? (
-            <article className="web-featured-story">
-              <div className="web-featured-image-wrap">
-                <img className="web-featured-image" src={featured.coverUrl ?? "/assets/the-well/hero-learning-to-stay.webp"} srcSet={publicCoverSources(featured.coverUrl ?? "/assets/the-well/hero-learning-to-stay.webp")} sizes="(max-width: 860px) 100vw, 52vw" alt="" width={1430} height={895} fetchPriority="high" />
-                <span className="web-image-note">{featured.summary}</span>
-              </div>
-              <div className="web-featured-caption">
-                <div><p className="kicker">Published story</p><h1>{featured.title}</h1></div>
-                <p>Read at your own pace</p>
-                <button className="primary-button clay web-featured-mobile-action" onClick={() => onNavigate({ screen: "story", seriesSlug: featured.slug, episodeNumber: 1 })}>Read this story <ArrowRightIcon /></button>
-              </div>
-            </article>
-          ) : <PublicContentEmptyState compact error={error} loading={loading} onBrowse={() => onNavigate({ screen: "stories" })} />}
-        </div>
+          <article className="web-featured-story">
+            <RouteLink className="web-featured-image-wrap" to={storyPath(featured)} navigate={onNavigate}>
+              <img className="web-featured-image" src={cover(featured)} srcSet={publicCoverSources(cover(featured))} sizes="(max-width: 860px) 100vw, 52vw" alt="" width={1430} height={895} fetchPriority="high" />
+              <div className="web-featured-caption"><h1>{featured.title}</h1></div>
+            </RouteLink>
+          </article>
+        </div> : <div className="web-container"><PublicContentEmptyState compact error={error} loading={loading} onBrowse={() => onNavigate({ screen: "stories" })} /></div>}
       </section>
 
       <section className="web-section web-rooms-section" aria-labelledby="rooms-title">
         <div className="web-container">
-          <div className="web-section-heading"><div><p className="kicker mineral">Find your room</p><h2 id="rooms-title">There is space here for your whole story.</h2></div><p>Begin with the conversation that feels closest to where you are now.</p></div>
-          <div className="web-rooms-grid">{rooms.map((room) => <article className={`web-room-card ${room.accent}`} key={room.name}><span>{room.number}</span><h3>{room.name}</h3><p>{room.description}</p></article>)}</div>
+          <div className="web-section-heading"><div><p className="kicker mineral">Find your room</p><h2 id="rooms-title">What’s on your heart?</h2></div><p>Choose the conversation that feels closest to your life today.</p></div>
+          <div className="web-rooms-grid">{rooms.map((room) => (
+            <RouteLink className={`web-room-card ${room.accent}`} key={room.id} to={{ screen: "stories", room: room.id }} navigate={onNavigate}>
+              <span>{room.number}</span><h3>{room.name}</h3><p>{room.description}</p>
+            </RouteLink>
+          ))}</div>
         </div>
       </section>
 
@@ -1105,56 +1191,88 @@ function WebsiteHome({ catalog, error, loading, onNavigate, onSignIn, practiceCo
         </div>
       </section> : null}
 
-      <section className="web-section web-stories-section" aria-labelledby="stories-title-web">
+      {more.length > 0 && <section className="web-section web-stories-section" aria-labelledby="stories-title-web">
         <div className="web-container">
-          <div className="web-section-heading compact"><div><p className="kicker">You are not alone</p><h2 id="stories-title-web">More honest stories</h2></div><button className="web-text-button" onClick={() => onNavigate({ screen: "stories" })}>See all stories <ArrowRightIcon /></button></div>
-          {catalog.series.length ? <div className="web-story-grid">{catalog.series.slice(0, 3).map((story) => <button className="web-story-card" key={story.id} onClick={() => onNavigate({ screen: "story", seriesSlug: story.slug, episodeNumber: 1 })}><img src={story.coverUrl ?? "/assets/the-well/story-grace-in-the-quiet.webp"} srcSet={publicCoverSources(story.coverUrl ?? "/assets/the-well/story-grace-in-the-quiet.webp")} sizes="(max-width: 640px) calc(100vw - 32px), (max-width: 860px) 50vw, 33vw" alt="" width={960} height={720} loading="lazy" /><span className="web-story-card-copy"><small>Published story</small><strong>{story.title}</strong><em>{story.summary}</em></span></button>)}</div> : <PublicContentEmptyState compact error={error} loading={loading} onBrowse={() => onNavigate({ screen: "stories" })} />}
+          <div className="web-section-heading compact">
+            <div><p className="kicker">From the library</p><h2 id="stories-title-web">More honest stories</h2></div>
+            <RouteLink className="web-text-button" to={{ screen: "stories" }} navigate={onNavigate}>See all stories</RouteLink>
+          </div>
+          <div className="web-story-grid">{more.map((story) => (
+            <RouteLink className="web-story-card" key={story.id} to={storyPath(story)} navigate={onNavigate}>
+              <img src={cover(story)} srcSet={publicCoverSources(cover(story))} sizes="(max-width: 640px) 100vw, (max-width: 860px) 50vw, 33vw" alt="" width={960} height={720} loading="lazy" />
+              <span className="web-story-card-copy"><strong>{story.title}</strong><em>{story.summary}</em></span>
+            </RouteLink>
+          ))}</div>
         </div>
-      </section>
+      </section>}
 
-      <section className="web-section web-invitation-section"><div className="web-container web-invitation"><div><p className="kicker marigold">Your story is still yours</p><h2>Share what happened. Keep control of what happens next.</h2></div><div><p>Every submission is reviewed privately. Publication requires a separate, recorded consent and a human editor.</p><button className="secondary-button" onClick={() => onNavigate({ screen: "submission" })}><ReaderIcon /> Share a story safely</button></div><button className="web-invitation-signin" onClick={onSignIn}>Already a member? Sign in</button></div></section>
+      {!challenge && !loading && <section className="web-section conversation-band">
+        <div className="web-container">
+          <div><p className="kicker">A five-minute practice</p><h2>When the plans change</h2></div>
+          <div><p>Try finding the words for one small disappointment before you bring it into a conversation.</p>
+            <RouteLink className="primary-button" to={{ screen: "journey" }} navigate={onNavigate}>Try the free practice</RouteLink></div>
+        </div>
+      </section>}
     </main>
   );
 }
 
 function PublicContentEmptyState({ compact = false, error, loading, onBrowse }: { compact?: boolean; error: string | null; loading: boolean; onBrowse?: () => void }) {
+  if (loading) return <section className="story-loading" data-testid="public-content-state" role="status" aria-busy="true">
+    <div><Sunrise /><span>Opening the library…</span><i /><i /><i /></div><div className="cover-placeholder" aria-hidden="true" />
+  </section>;
   return (
     <section className={`web-content-state ${compact ? "compact" : ""}`} aria-live="polite" data-testid="public-content-state">
-      <p className="kicker mineral">{loading ? "Checking the library" : error ? "The library is unavailable" : "The library is being prepared"}</p>
-      <h2>{loading ? "Published stories are on their way." : error ? "We could not open the public library right now." : "The first public stories are still in human review."}</h2>
-      <p>{error ? "Please try again later. No draft or private material has been shown." : "Nothing appears here until consent, safety, editorial, and publication checks are complete."}</p>
-      {onBrowse && !loading ? <button className="secondary-button" onClick={onBrowse}>Check the story library</button> : null}
+      <p className="kicker mineral">Our Honest Days</p>
+      <h2>{error ? "We couldn’t open this page right now." : "There’s nothing to read here just yet."}</h2>
+      <p>{error ? "Please check your connection and try again." : "You can explore the library or try a short practice while you wait."}</p>
+      {error && <button className="secondary-button" onClick={() => window.location.reload()}>Try again</button>}
+      {onBrowse && <button className="secondary-button" onClick={onBrowse}>Check the story library</button>}
     </section>
   );
 }
 
-function WebsiteStories({ catalog, error, loading, onNavigate }: { catalog: PublicContentCatalog; error: string | null; loading: boolean; onNavigate: (route: WebsiteRoute) => void }) {
+function WebsiteStories({ catalog, error, loading, onNavigate, roomId }: { catalog: PublicContentCatalog; error: string | null; loading: boolean; onNavigate: Navigate; roomId?: string }) {
   const [query, setQuery] = useState("");
+  const room = rooms.find(item => item.id === roomId);
   const visibleStories = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
-    if (!normalized) return catalog.series;
-    return catalog.series.filter((story) => `${story.title} ${story.summary}`.toLocaleLowerCase().includes(normalized));
-  }, [catalog.series, query]);
+    return catalog.series.filter(story => {
+      const text = `${story.title} ${story.summary}`;
+      return (!room || room.topics.test([text, ...story.sensitiveTopics].join(" "))) && text.toLocaleLowerCase().includes(normalized);
+    });
+  }, [catalog.series, query, room]);
 
   return (
     <main className="web-page web-container web-story-library" data-testid="stories-screen">
-      <div className="web-page-intro"><p className="kicker">Story library</p><h1>Read honest stories of real lives where faith does not require easy endings.</h1><p>Every published story is human-reviewed for consent, care, and safety.</p></div>
+      <div className="web-page-intro"><p className="kicker">Story library</p><h1>{room?.name ?? "Stories for the season you’re in"}</h1>
+        <p>{room?.description ?? "Explore Christian reflections on the relationships and changes that shape us."}</p></div>
+      <nav className="room-filter" aria-label="Filter by room">
+        <RouteLink to={{ screen: "stories" }} navigate={onNavigate} aria-current={!room ? "page" : undefined}>All stories</RouteLink>
+        {rooms.map(item => <RouteLink key={item.id} to={{ screen: "stories", room: item.id }} navigate={onNavigate} aria-current={room === item ? "page" : undefined}>{item.name.split(" ")[1]}</RouteLink>)}
+      </nav>
       {catalog.series.length ? <label className="web-story-search" htmlFor="story-search"><MagnifyingGlassIcon /><span className="sr-only">Search published stories</span><input id="story-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search titles and summaries" /></label> : null}
       <p className="sr-only" role="status">{!loading && !error ? `${visibleStories.length} published ${visibleStories.length === 1 ? "story" : "stories"} found.` : ""}</p>
       {visibleStories.length ? <div className="web-library-grid">
         {visibleStories.map((story, index) => (
-          <button className={`web-library-card ${index === 0 ? "featured" : ""}`} key={story.id} onClick={() => onNavigate({ screen: "story", seriesSlug: story.slug, episodeNumber: 1 })}>
-            <img src={story.coverUrl ?? "/assets/the-well/story-grace-in-the-quiet.webp"} srcSet={publicCoverSources(story.coverUrl ?? "/assets/the-well/story-grace-in-the-quiet.webp")} sizes="(max-width: 860px) calc(100vw - 40px), 45vw" alt="" width={960} height={720} loading="lazy" />
-            <span><small>Published story</small><strong>{story.title}</strong><em>{story.summary}</em><b>Read story <ArrowRightIcon /></b></span>
-          </button>
+          <RouteLink className={`web-library-card ${index === 0 ? "featured" : ""}`} key={story.id} navigate={onNavigate} to={storyPath(story)}>
+            <img src={cover(story)} srcSet={publicCoverSources(cover(story))} sizes="(max-width: 860px) calc(100vw - 40px), 45vw" alt="" width={960} height={720} loading={index === 0 ? "eager" : "lazy"} />
+            <span><small>Editorial reflection</small><strong>{story.title}</strong><em>{story.summary}</em><b>Read story</b></span>
+          </RouteLink>
         ))}
-      </div> : catalog.series.length ? <section className="web-content-state compact"><p className="kicker mineral">No matching stories</p><h2>Try a broader word or clear the search.</h2><button className="secondary-button" onClick={() => setQuery("")}>Clear search</button></section> : <PublicContentEmptyState error={error} loading={loading} />}
-      <button className="secondary-button web-page-action" onClick={() => onNavigate({ screen: "submission" })}><ReaderIcon /> Submit your story for review</button>
+      </div> : catalog.series.length ? <section className="web-content-state compact">
+        {query && <p className="kicker mineral">No matching stories</p>}
+        <h2>{query ? "Try a broader word or clear the search." : "There aren’t any stories in this room yet."}</h2>
+        {query ? <button className="secondary-button" onClick={() => setQuery("")}>Clear search</button>
+          : <RouteLink className="web-text-button" navigate={onNavigate} to={{ screen: "stories" }}>Browse the full library</RouteLink>}
+      </section> : <PublicContentEmptyState error={error} loading={loading} />}
     </main>
   );
 }
 
-function WebsiteStoryReader({ currentEpisodeNumber, episodes, loading, onNavigate, series }: {
+function WebsiteStoryReader({ currentEpisodeNumber, episodes, loading, onNavigate, series, stories, error }: {
+  stories: PublicStorySeries[];
+  error: string | null;
   currentEpisodeNumber: number;
   episodes: PublicStoryEpisode[] | undefined;
   loading: boolean;
@@ -1167,34 +1285,48 @@ function WebsiteStoryReader({ currentEpisodeNumber, episodes, loading, onNavigat
   const previous = currentIndex > 0 ? episodes?.[currentIndex - 1] : undefined;
   const next = currentIndex >= 0 ? episodes?.[currentIndex + 1] : undefined;
 
-  if (!series) {
-    return <main className="web-page web-container"><PublicContentEmptyState error={null} loading={loading} onBrowse={() => onNavigate({ screen: "stories" })} /></main>;
+  if (!series || error) {
+    return <main className="web-page web-container"><PublicContentEmptyState error={error} loading={loading} onBrowse={() => onNavigate({ screen: "stories" })} /></main>;
   }
   if (!episodes) {
     return <main className="web-page web-container"><PublicContentEmptyState error={null} loading /></main>;
   }
   if (!episode) {
-    return <main className="web-page web-container"><section className="web-content-state"><p className="kicker mineral">Episode unavailable</p><h1>This episode is not published.</h1><p>Only approved episodes can be opened from the public reader.</p><button className="secondary-button" onClick={() => onNavigate({ screen: "stories" })}>Return to stories</button></section></main>;
+    return <main className="web-page web-container"><section className="web-content-state"><p className="kicker mineral">Episode unavailable</p><h1>This episode is not published.</h1><p>You can find other stories in the library.</p><button className="secondary-button" onClick={() => onNavigate({ screen: "stories" })}>Return to stories</button></section></main>;
   }
+
+  const aboutConversation = conversationSlugs.includes(series.slug);
+  const related = stories.find(item => item.id !== series.id && (aboutConversation
+    ? conversationSlugs.includes(item.slug)
+    : item.sensitiveTopics.some(topic => series.sensitiveTopics.includes(topic))))
+    ?? stories.find(item => item.id !== series.id);
 
   return (
     <main className="web-reader" data-testid="story-reader">
-      <div className="web-container web-reader-topbar"><button className="web-back-button" onClick={() => onNavigate({ screen: "stories" })} aria-label="Back to Stories"><ArrowLeftIcon /> Back to Stories</button><span>{series.title} · Part {episode.episodeNumber}</span></div>
+      <ReadingLine />
+      <div className="web-container web-reader-topbar"><button className="web-back-button" onClick={() => onNavigate({ screen: "stories" })} aria-label="Back to Stories"><ArrowLeftIcon /> Back to Stories</button><CopyLink path={websiteRoutePath(storyPath(series, episode.episodeNumber))} label="Copy story link" /></div>
       <article>
         <header className="web-reader-header web-container">
-          <div><p className="kicker clay-text">Part {episode.episodeNumber} of {episodes.length} · {episode.readingMinutes} min read</p><h1>{episode.title}</h1><p className="web-reader-deck">{episode.excerpt}</p></div>
-          <img src={series.coverUrl ?? "/assets/the-well/hero-learning-to-stay.webp"} srcSet={publicCoverSources(series.coverUrl ?? "/assets/the-well/hero-learning-to-stay.webp")} sizes="(max-width: 860px) 100vw, 52vw" alt="" width={1430} height={895} fetchPriority="high" />
+          <div><p className="kicker clay-text">{episodes.length > 1 ? `Part ${currentIndex + 1} of ${episodes.length}` : "Editorial reflection"} · {episode.readingMinutes} min read</p><h1>{episode.title}</h1><p className="web-reader-deck">{episode.excerpt}</p></div>
+          <img src={cover(series)} srcSet={publicCoverSources(cover(series))} sizes="(max-width: 860px) 100vw, 52vw" alt="" width={1430} height={895} fetchPriority="high" />
         </header>
         <div className="web-reader-body">
           <details className="web-series-index">
-            <summary>{series.title} · {episodes.length} published parts</summary>
+            <summary>{series.title} · {episodes.length} published {episodes.length === 1 ? "part" : "parts"}</summary>
             <p>{series.summary}</p>
             <ol>
               {episodes.map((item) => <li key={item.id}><button aria-current={item.id === episode.id ? "page" : undefined} onClick={() => onNavigate({ screen: "story", seriesSlug: series.slug, episodeNumber: item.episodeNumber })}><span>Part {item.episodeNumber}</span>{item.title}</button></li>)}
             </ol>
           </details>
-          {episode.body.split(/\n\s*\n/).filter(Boolean).map((paragraph, index) => <p key={`${episode.id}-${index}`}>{paragraph}</p>)}
+          <StoryText body={episode.body} />
           <div className="reader-reflection web-reader-checkin"><p className="kicker moss">A private pause</p><h2>What would help you receive this story with care?</h2><p>Your choice stays only in this browser session and is never sent to the database.</p><div className="web-reflection-options">{["I want to sit with this", "I want to talk with someone", "I am ready to keep reading"].map((option) => <button className={reflection === option ? "selected" : ""} key={option} onClick={() => setReflection(option)} aria-pressed={reflection === option}>{option}</button>)}</div>{reflection ? <p className="web-reflection-response" role="status">Your pause is noted for this session. Move at the pace that feels safe.</p> : null}</div>
+          {aboutConversation && <RouteLink className="related-reading practice-link" to={{ screen: "journey" }} navigate={onNavigate}>
+            <span className="kicker moss">A free five-minute practice</span><strong>When the plans change</strong>
+          </RouteLink>}
+          {!next && related && <RouteLink className="related-reading" to={storyPath(related)} navigate={onNavigate}>
+            <img src={cover(related)} srcSet={publicCoverSources(cover(related))} sizes="136px" alt="" width={136} height={132} loading="lazy" />
+            <span><span className="kicker">Read next</span><strong>{related.title}</strong></span>
+          </RouteLink>}
           <nav className="web-episode-nav" aria-label="Story episodes">
             {previous ? <button className="secondary-button" onClick={() => onNavigate({ screen: "story", seriesSlug: series.slug, episodeNumber: previous.episodeNumber })}><ArrowLeftIcon /> Part {previous.episodeNumber}</button> : <span />}
             {next ? <button className="primary-button clay" onClick={() => onNavigate({ screen: "story", seriesSlug: series.slug, episodeNumber: next.episodeNumber })}>Continue to Part {next.episodeNumber} <ArrowRightIcon /></button> : <button className="primary-button clay" onClick={() => onNavigate({ screen: "stories" })}>Explore another story <ArrowRightIcon /></button>}
@@ -1205,7 +1337,9 @@ function WebsiteStoryReader({ currentEpisodeNumber, episodes, loading, onNavigat
   );
 }
 
-function WebsiteJourney({ challenges, completedChallenges, journey, journeys, loading, onComplete, onNavigate, steps }: {
+function WebsiteJourney({ series, error, challenges, completedChallenges, journey, journeys, loading, onComplete, onNavigate, steps }: {
+  series: PublicStorySeries[];
+  error: string | null;
   challenges: PublicChallenge[];
   completedChallenges: Set<string>;
   journey: PublicJourney | undefined;
@@ -1218,8 +1352,9 @@ function WebsiteJourney({ challenges, completedChallenges, journey, journeys, lo
   if (!journey) {
     return (
       <main className="web-page web-container" data-testid="journey-screen">
-        <div className="web-page-intro"><p className="kicker moss">Guided journeys</p><h1>Practice steady growth through small, thoughtful steps.</h1><p>Every public journey is reviewed before it becomes available.</p></div>
-        {journeys.length ? <div className="web-journey-library">{journeys.map((item) => <button key={item.id} onClick={() => onNavigate({ screen: "journey", journeySlug: item.slug })}><span><small>{item.durationDays} days</small><strong>{item.title}</strong><em>{item.summary}</em></span><ArrowRightIcon /></button>)}</div> : <PublicContentEmptyState error={null} loading={loading} />}
+        <div className="web-page-intro"><p className="kicker moss">Guided journeys</p><h1>Finding the words to talk again</h1><p>Try this exercise on your own, then choose a story to read when you’re ready.</p></div>
+        <ListeningPractice series={series} onNavigate={onNavigate} />
+        {journeys.length ? <div className="web-journey-library">{journeys.map((item) => <button key={item.id} onClick={() => onNavigate({ screen: "journey", journeySlug: item.slug })}><span><small>{item.durationDays} days</small><strong>{item.title}</strong><em>{item.summary}</em></span><ArrowRightIcon /></button>)}</div> : error || loading ? <PublicContentEmptyState error={error} loading={loading} /> : null}
       </main>
     );
   }
@@ -1276,7 +1411,7 @@ function WebsiteStudio({
         <div className="web-page-intro"><p className="kicker mineral">Editorial studio</p><h1>Editorial access is protected.</h1><p>{message}</p></div>
         <section className="web-studio-access" aria-live="polite">
           <LockClosedIcon />
-          <div><h2>Every public release requires an authorized human.</h2><p>The studio checks the current Supabase session and the database-backed role before it loads private drafts.</p></div>
+          <div><h2>Sign in to your workspace.</h2><p>This space is for the Our Honest Days editorial team.</p></div>
           {auth.status === "loading" ? <p role="status">Checking access…</p> : null}
           {auth.status === "unauthorized" ? <button className="secondary-button" onClick={onSignOut}>Sign out</button> : null}
           {auth.status === "signed_out" || auth.status === "error" ? <button className="primary-button clay" onClick={onSignIn}><PersonIcon /> Sign in as an editor</button> : null}
@@ -1287,9 +1422,9 @@ function WebsiteStudio({
 
   return (
     <main className="web-page web-container" data-testid="studio-screen">
-      <div className="web-page-intro"><p className="kicker mineral">Our Honest Days Studio</p><h1>Every public story passes through human hands.</h1><p>Create and revise original work here, then move it through review, approval, and publication without exposing drafts to readers.</p></div>
+      <div className="web-page-intro"><p className="kicker mineral">Our Honest Days Studio</p><h1>Manage the story library.</h1><p>Create and revise original work here, then move it through review, approval, and publication without exposing drafts to readers.</p></div>
       <EditorialWorkspaceManager userId={auth.userId} />
-      <section className="web-studio-panel web-studio-operations"><div><p className="kicker mineral">Automation status</p><h2>The agent runtime is active within a controlled daily budget.</h2><p className="web-session-note">Story Intelligence, Content Factory, Growth &amp; Retention, and Chief Operator share a $0.60 daily ceiling. Scheduled execution and automatic publication remain unavailable.</p></div><button className="secondary-button web-studio-login" onClick={onSignOut}>Sign out</button></section>
+      <section className="web-studio-panel web-studio-operations"><div><p className="kicker mineral">Automation status</p><h2>Automated publishing is off.</h2><p className="web-session-note">Manual drafts require an enabled agent budget and an enabled global budget. A human editor reviews each release.</p></div><button className="secondary-button web-studio-login" onClick={onSignOut}>Sign out</button></section>
     </main>
   );
 }
@@ -1364,7 +1499,7 @@ function EditorialWorkspaceManager({ userId }: { userId: string }) {
         <section className="studio-agent-control" aria-busy={agentBusy}>
           <div><p className="kicker mineral">Human-supervised assistance</p><h2>Content Factory</h2><p>Generate one private story and episode draft from an editor brief. The result is labeled as generated content and cannot bypass review, approval, or publication controls.</p></div>
           <label>Editorial brief<textarea value={agentBrief} maxLength={4000} rows={5} onChange={(event) => setAgentBrief(event.target.value)} /></label>
-          <div className="studio-agent-actions"><button className="primary-button clay" disabled={agentBusy || !workspace.contentFactoryEnabled || agentBrief.trim().length < 40} onClick={async () => { setAgentBusy(true); setError(""); setMessage(""); try { const result = await requestContentFactoryDraft(agentBrief); setMessage(`Private agent draft created. Run ${result.run_id.slice(0, 8)} is ready for human review.`); await refresh(); } catch (cause) { setError(cause instanceof Error ? cause.message : "Content Factory could not run."); } finally { setAgentBusy(false); } }}>{agentBusy ? "Creating private draft…" : "Create private draft"}</button><span>{workspace.contentFactoryEnabled ? "One manual run will use the approved model and budget." : "Disabled until the owner approves a model, pricing, and both budget gates."}</span></div>
+          <div className="studio-agent-actions"><button className="primary-button clay" disabled={agentBusy || !workspace.contentFactoryEnabled || agentBrief.trim().length < 40} onClick={async () => { setAgentBusy(true); setError(""); setMessage(""); try { const result = await requestContentFactoryDraft(agentBrief); setMessage(`Private agent draft created. Run ${result.run_id.slice(0, 8)} is ready for human review.`); await refresh(); } catch (cause) { setError(cause instanceof Error ? cause.message : "Content Factory could not run."); } finally { setAgentBusy(false); } }}>{agentBusy ? "Creating private draft…" : "Create private draft"}</button><span>{workspace.contentFactoryEnabled ? "A manual run requires available global and agent budgets." : "Manual generation is paused. You can still write and edit privately."}</span></div>
           {workspace.agentRuns.length ? <details className="studio-agent-runs"><summary>Recent agent runs</summary><ol>{workspace.agentRuns.slice(0, 5).map((run) => <li key={run.id}><div><strong>{run.agent.replaceAll("_", " ")} · {run.status}</strong><small>{new Date(run.createdAt).toLocaleString()} · {run.model ?? "No model"}{run.actualCostUsd === null ? "" : ` · $${run.actualCostUsd.toFixed(4)}`}</small></div><span>{run.errorMessage ? run.errorMessage.replaceAll("_", " ") : `${run.inputTokens ?? 0} input / ${run.outputTokens ?? 0} output tokens`}</span>{run.knowledgeCitations.length ? <small>{run.knowledgeCitations.length} approved source citation{run.knowledgeCitations.length === 1 ? "" : "s"}</small> : null}</li>)}</ol></details> : null}
         </section>
         <StudioSectionHeading title="Stories and episodes" description="Draft privately, review carefully, and publish each series and episode through the database gate." action="New story" onAction={() => setForm({ kind: "series" })} />
@@ -1480,7 +1615,12 @@ function WebsitePractice({ challenge, complete, onComplete, onDone }: { challeng
 
 function WebsiteSubmission({ onDone }: { onDone: () => void }) {
   return (
-    <main className="web-page web-container web-submission-page" data-testid="submission-unavailable"><div className="web-page-intro"><p className="kicker">Story submissions</p><h1>The private submission channel is not open yet.</h1><p>We are finishing the retention, deletion, consent, and safeguarding procedures before asking anyone to share sensitive experiences.</p></div><section className="web-submission-form"><LockClosedIcon /><h2>Please do not send personal story material yet.</h2><p>Our Honest Days does not collect or store story text. The form will open only after the privacy safeguards and the full editorial response process are approved and staffed.</p><button className="primary-button clay" onClick={onDone}>Return to discovery</button></section></main>
+    <main className="web-page web-container" data-testid="submission-unavailable">
+      <div className="web-page-intro"><h1>Story submissions are closed.</h1>
+        <p>Our Honest Days does not collect or store story text.</p>
+        <button className="web-text-button" onClick={onDone}>Return home</button>
+      </div>
+    </main>
   );
 }
 
@@ -1505,14 +1645,69 @@ function WebsiteTabBar({ active, onNavigate }: { active: WebsiteScreen; onNaviga
     { id: "home" as const, label: "Home", icon: <HomeIcon />, route: { screen: "home" } as WebsiteRoute },
     { id: "stories" as const, label: "Stories", icon: <ReaderIcon />, route: { screen: "stories" } as WebsiteRoute },
     { id: "journey" as const, label: "Journey", icon: <SewingPinIcon />, route: { screen: "journey" } as WebsiteRoute },
-    { id: "studio" as const, label: "Studio", icon: <DashboardIcon />, route: { screen: "studio" } as WebsiteRoute },
+    { id: "privacy" as const, label: "About", icon: <PersonIcon />, route: { screen: "privacy" } as WebsiteRoute },
   ];
-  return <nav className="web-tab-bar" aria-label="Mobile primary navigation">{items.map((item) => <button className={active === item.id ? "active" : undefined} key={item.id} onClick={() => onNavigate(item.route)}>{item.icon}<span>{item.label}</span></button>)}</nav>;
+  return <nav className="web-tab-bar" aria-label="Mobile primary navigation">{items.map((item) => {
+    const current = item.id === active || (active === "story" && item.id === "stories");
+    return <RouteLink className={current ? "active" : undefined} aria-current={current ? "page" : undefined} key={item.id} to={item.route} navigate={onNavigate}>{item.icon}<span>{item.label}</span></RouteLink>;
+  })}</nav>;
 }
 
-function SiteFooter({ onNavigate }: { onNavigate: (route: WebsiteRoute) => void }) {
+function ReaderPrivacy() {
+  return <main className="web-page web-container reader-info">
+    <div className="web-page-intro"><p className="kicker">About Our Honest Days</p><h1>Room for an honest conversation</h1></div>
+    <p>We publish Christian editorial reflections about relationships, grief, trust and starting again. Some pieces are developed with AI assistance. The artwork illustrates the themes, and the people pictured do not represent contributors.</p>
+    <h2>Reading and privacy</h2>
+    <p>You can read for free without an account. Search text stays on this page. Your reflection choices clear when you leave a story. Practice progress resets when you reload. We don’t save those answers to a database or use them to choose your next story.</p>
+    <p>Our website host and Supabase receive technical requests to deliver pages and stories. These may include your IP address and the requested page. If you use an RSS app, that app manages your subscription. Only our editorial team needs to sign in. Supabase stores the editor’s session in their browser until sign-out or expiry.</p>
+    <h2>Contact and corrections</h2>
+    <p>For a correction, privacy request or problem with the site, include the page link and leave out private details about yourself or others.</p>
+    {supportEmail && <p><a className="web-text-button" href={`mailto:${supportEmail}`}>{supportEmail}</a></p>}
+    <p>This site offers reflection and education. It cannot provide personal counselling, medical advice or an emergency response.</p>
+    <h2>Follow the stories</h2>
+    <p>Paste the feed link into your RSS reader to receive new entries without giving us your email.</p>
+    <CopyLink path="/feed.xml" label="Copy RSS feed link" />
+  </main>;
+}
+
+function ListeningPractice({ series, onNavigate }: { series: PublicStorySeries[]; onNavigate: Navigate }) {
+  const readings = conversationSlugs.map(slug => series.find(item => item.slug === slug)).filter((item): item is PublicStorySeries => Boolean(item));
+  return <section className="listening-practice">
+    <div className="practice-intro"><p className="kicker">Free practice · 5 minutes</p><h2>When the plans change</h2>
+      <p>Read James 1:19, then take a moment to think of one small disappointment. You can write on paper or simply sit with the question.</p>
+      <p>If you’re afraid of someone’s response, keep this exercise private and seek support from someone you trust.</p>
+    </div>
+    <div className="practice-prompts">
+      <ol>
+        <li><h3>What happened?</h3><p>“Dinner was at seven. I heard about the change at half past.”</p></li>
+        <li><h3>Why did it matter to you?</h3><p>“I felt left out because I was looking forward to our time together.”</p></li>
+        <li><h3>What could you ask for next time?</h3><p>“When plans change, could we send each other a quick message?”</p></li>
+      </ol>
+      <p className="kicker moss">A quiet prayer</p><p>God, help me listen with patience and speak honestly about what I need. Amen.</p>
+      {readings.map(story => <RouteLink key={story.id} className="related-reading" to={storyPath(story)} navigate={onNavigate}><strong>{story.title}</strong></RouteLink>)}
+      <button className="web-text-button" onClick={() => window.print()}>Print this practice</button>
+      {supportEmail && <div className="guide-feedback">
+        <h3>Would you try another six days?</h3>
+        <p>We’re considering a seven-day guide to better conversations. Tell us which moment you’d like help with next, without sharing anyone’s personal details.</p>
+        <a className="web-text-button" href={"mailto:" + supportEmail + "?subject=Seven%20Days%20of%20Better%20Conversations"}>Send feedback on the guide</a>
+        <p>This opens your email app. Sending feedback shares your email address with our editor and does not sign you up for updates.</p>
+      </div>}
+    </div>
+  </section>;
+}
+
+function SiteFooter({ onNavigate }: { onNavigate: Navigate }) {
   return (
-    <footer className="web-footer"><div className="web-container web-footer-grid"><div><strong>OUR HONEST DAYS</strong><p>Real stories. Real life. Rooted faith.</p></div><nav aria-label="Footer navigation"><button onClick={() => onNavigate({ screen: "home" })}>Discover</button><button onClick={() => onNavigate({ screen: "stories" })}>Stories</button><button onClick={() => onNavigate({ screen: "journey" })}>Journeys</button></nav><p className="web-footer-note">Human-reviewed stories · Private by default · Faith without easy answers</p></div></footer>
+    <footer className="web-footer"><div className="web-container web-footer-grid">
+      <div><strong>OUR HONEST DAYS</strong><p>Christian stories for the lives we’re living.</p></div>
+      <nav aria-label="Footer navigation">
+        <RouteLink navigate={onNavigate} to={{ screen: "stories" }}>Stories</RouteLink>
+        <RouteLink navigate={onNavigate} to={{ screen: "journey" }}>Journeys</RouteLink>
+        <RouteLink navigate={onNavigate} to={{ screen: "privacy" }}>Privacy and contact</RouteLink>
+        <RouteLink navigate={onNavigate} to={{ screen: "studio" }}>Editorial sign-in</RouteLink>
+      </nav>
+      <div className="web-footer-note"><CopyLink path="/feed.xml" label="Copy RSS link" /></div>
+    </div></footer>
   );
 }
 
@@ -1558,21 +1753,6 @@ function PracticeScreen({ complete, onComplete, onDone }: { complete: boolean; o
         <button className="primary-button clay" onClick={complete ? onDone : onComplete}>
           {complete ? <><CheckCircledIcon /> Done for today</> : <>Complete practice · +20 points</>}
         </button>
-      </main>
-    </MobileScroll>
-  );
-}
-
-function SubmissionScreen({ onDone }: { onDone: () => void }) {
-  return (
-    <MobileScroll className="app-screen well-screen">
-      <main className="submission-form screen-content" data-testid="submission-unavailable">
-        <LockClosedIcon />
-        <p className="kicker moss">Story submissions</p>
-        <h1>The private submission channel is not open yet.</h1>
-        <p>We are finishing the retention, deletion, consent, and safeguarding procedures before asking anyone to share sensitive experiences.</p>
-        <div className="safety-callout"><LockClosedIcon /><p><strong>Please do not send personal story material yet.</strong><span>Our Honest Days does not collect or store story text.</span></p></div>
-        <button className="primary-button clay" onClick={onDone}>Return home</button>
       </main>
     </MobileScroll>
   );

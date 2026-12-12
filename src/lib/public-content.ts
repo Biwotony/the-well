@@ -125,17 +125,33 @@ function requireData<T>(data: T[] | null, error: { message: string } | null): T[
 }
 
 export function createSupabasePublicContentRepository(client: SupabaseClient): PublicContentRepository {
+  // Page explicitly so older titles stay searchable and addressable by their original links.
+  async function publishedSeries(visibleAt: string) {
+    const rows = new Map<string, StorySeriesRow>();
+    let cursor: string | undefined;
+    for (;;) {
+      let query = client.from("story_series")
+        .select("id,slug,title,summary,featured_quote,cover_url,sensitive_topics,published_at")
+        .eq("status", "published")
+        .lte("published_at", visibleAt)
+        .order("id", { ascending: true })
+        .limit(24);
+      if (cursor) query = query.gt("id", cursor);
+      const result = await query;
+      const batch = requireData(result.data as StorySeriesRow[] | null, result.error);
+      for (const row of batch) rows.set(row.id, row);
+      if (batch.length < 24) break;
+      const next = batch[batch.length - 1].id;
+      if (cursor && next <= cursor) throw new Error("Unable to advance through the library.");
+      cursor = next;
+    }
+    return [...rows.values()].sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at) || a.id.localeCompare(b.id));
+  }
   return {
     async loadCatalog() {
       const visibleAt = now();
       const [seriesResult, challengeResult, journeyResult] = await Promise.all([
-        client
-          .from("story_series")
-          .select("id,slug,title,summary,featured_quote,cover_url,sensitive_topics,published_at")
-          .eq("status", "published")
-          .lte("published_at", visibleAt)
-          .order("published_at", { ascending: false })
-          .limit(24),
+        publishedSeries(visibleAt),
         client
           .from("challenges")
           .select("id,slug,title,prompt,scripture_reference,estimated_minutes,level_required,points_reward,published_at")
@@ -152,7 +168,7 @@ export function createSupabasePublicContentRepository(client: SupabaseClient): P
           .limit(12),
       ]);
 
-      const series = requireData(seriesResult.data as StorySeriesRow[] | null, seriesResult.error).map((row) => ({
+      const series = seriesResult.map((row) => ({
         id: row.id,
         slug: row.slug,
         title: row.title,

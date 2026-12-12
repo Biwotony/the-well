@@ -58,3 +58,16 @@ test('edge functions retain fail-closed activation controls', async () => {
   assert.match(migration, /global_agent_budget_disabled/)
   assert.match(migration, /revoke insert on public\.agent_runs from authenticated/)
 })
+
+test('runner sends every argument required by both billing outcomes', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const runner = await readFile(new URL('../supabase/functions/agent-runner/index.ts', import.meta.url), 'utf8')
+  const schema = await readFile(new URL('../supabase/migrations/20261128120000_harden_agent_runtime_recovery.sql', import.meta.url), 'utf8')
+  for (const name of ['complete_agent_run', 'fail_agent_run']) {
+    const declaration = schema.split('create function public.' + name + '(')[1].split(')')[0]
+    const call = runner.split(".rpc('" + name + "', {")[1].split('})')[0]
+    const keys = [...call.matchAll(/^\s*(p_\w+):/gm)].map(match => match[1])
+    assert.deepEqual(keys.sort(), declaration.match(/\bp_\w+/g).sort())
+    assert.match(call, /p_model_calls: modelCalls/)
+  }
+})
