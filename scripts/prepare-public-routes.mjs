@@ -24,6 +24,9 @@ if (new Set(pages.map(page => page.path)).size !== pages.length) throw new Error
 for (const page of pages) {
   const url = origin + page.path;
   let html = shell.replaceAll(`"${origin}/"`, `"${url}"`);
+  if (entries[0]) {
+    html = html.replace(/property="og:image" content="[^"]*"/, () => `property="og:image" content="${origin}${entries[0].image}"`);
+  }
   if (page.title) {
     const title = escape(page.title + " — Our Honest Days");
     html = html.replace(/<title>.*?<\/title>/, () => `<title>${title}</title>`)
