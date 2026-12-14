@@ -1,5 +1,13 @@
 [
   {
+    "slug": "when-your-husband-keeps-saying-no",
+    "episode": 1,
+    "title": "Are You Awake?",
+    "description": "Jean has spent seven months wondering why her husband keeps turning down sex. Then one Saturday he reaches for her, and she hears herself say no.",
+    "image": "/assets/the-well/stories/intimacy-after-distance.jpg",
+    "date": "2026-12-14"
+  },
+  {
     "slug": "the-daughter-who-always-says-yes",
     "episode": 1,
     "title": "Who Can Take Mum on Tuesday?",
@@ -118,21 +126,5 @@
     "description": "Emotional and physical closeness can be rebuilt when a couple replaces pressure with honest attention, mutual consent, and patient care.",
     "image": "/assets/the-well/stories/intimacy-after-distance.jpg",
     "date": "2026-11-12"
-  },
-  {
-    "slug": "the-courage-to-begin-again",
-    "episode": 1,
-    "title": "When progress looks quieter than you expected",
-    "description": "An original Our Honest Days editorial reflection for seasons when progress feels slow and faithfulness begins with one small, honest next step.",
-    "image": "/assets/the-well/story-grace-in-the-quiet.webp",
-    "date": "2026-11-10"
-  },
-  {
-    "slug": "when-a-hard-conversation-needs-more-grace",
-    "episode": 1,
-    "title": "Begin with what you are trying to protect",
-    "description": "An original Our Honest Days editorial reflection about slowing conflict down, naming what matters, and speaking truth in a way that leaves room for tenderness.",
-    "image": "/assets/the-well/hero-learning-to-stay.webp",
-    "date": "2026-11-10"
   }
 ]

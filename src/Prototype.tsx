@@ -691,7 +691,9 @@ function RouteLink({ to, navigate, children, ...props }: {
   }}>{children}</a>;
 }
 
-const supportEmail = import.meta.env.VITE_SUPPORT_EMAIL?.trim();
+const supportEmail = "support@ourhonestdays.com";
+const privacyEmail = "privacy@ourhonestdays.com";
+const editorialEmail = "hello@ourhonestdays.com";
 const conversationSlugs = ["when-a-hard-conversation-needs-more-grace", "when-conflict-becomes-the-only-language-you-share"];
 const defaultImage = "/assets/the-well/hero-learning-to-stay.webp";
 
@@ -1687,7 +1689,9 @@ function ReaderPrivacy() {
     <p>Our website host and Supabase receive technical requests to deliver pages and stories. These may include your IP address and the requested page. If you use an RSS app, that app manages your subscription. Only our editorial team needs to sign in. Supabase stores the editor’s session in their browser until sign-out or expiry.</p>
     <h2>Contact and corrections</h2>
     <p>For a correction, privacy request or problem with the site, include the page link and leave out private details about yourself or others.</p>
-    {supportEmail && <p><a className="web-text-button" href={`mailto:${supportEmail}`}>{supportEmail}</a></p>}
+    <p>For corrections or a note to the editor, write to <a href={`mailto:${editorialEmail}`}>{editorialEmail}</a>.</p>
+    <p>For help with the site, email <a href={`mailto:${supportEmail}`}>{supportEmail}</a>. Send privacy requests to <a href={`mailto:${privacyEmail}`}>{privacyEmail}</a>.</p>
+    <p>These addresses reach the same inbox. You may receive a reply from Gmail.</p>
     <p>This site offers reflection and education. It cannot provide personal counselling, medical advice or an emergency response.</p>
     <h2>Follow the stories</h2>
     <p>Paste the feed link into your RSS reader to receive new entries without giving us your email.</p>
@@ -1711,12 +1715,12 @@ function ListeningPractice({ series, onNavigate }: { series: PublicStorySeries[]
       <p className="kicker moss">A quiet prayer</p><p>God, help me listen with patience and speak honestly about what I need. Amen.</p>
       {readings.map(story => <RouteLink key={story.id} className="related-reading" to={storyPath(story)} navigate={onNavigate}><strong>{story.title}</strong></RouteLink>)}
       <button className="web-text-button" onClick={() => window.print()}>Print this practice</button>
-      {supportEmail && <div className="guide-feedback">
+      <div className="guide-feedback">
         <h3>Would you try another six days?</h3>
         <p>We’re considering a seven-day guide to better conversations. Tell us which moment you’d like help with next, without sharing anyone’s personal details.</p>
-        <a className="web-text-button" href={"mailto:" + supportEmail + "?subject=Seven%20Days%20of%20Better%20Conversations"}>Send feedback on the guide</a>
+        <a className="web-text-button" href={"mailto:" + editorialEmail + "?subject=Seven%20Days%20of%20Better%20Conversations"}>Send feedback on the guide</a>
         <p>This opens your email app. Sending feedback shares your email address with our editor and does not sign you up for updates.</p>
-      </div>}
+      </div>
     </div>
   </section>;
 }
