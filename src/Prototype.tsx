@@ -1375,7 +1375,7 @@ function WebsiteStoryReader({ currentEpisodeNumber, episodes, loading, onNavigat
         </header>
         <div className="web-reader-body">
           <details className="web-series-index">
-            <summary>{series.title} · {episodes.length} published {episodes.length === 1 ? "part" : "parts"}</summary>
+            <summary>{series.title} · {episodes.length} {episodes.length === 1 ? "part" : "parts"}</summary>
             <p>{series.summary}</p>
             <ol>
               {episodes.map((item) => <li key={item.id}><button aria-current={item.id === episode.id ? "page" : undefined} onClick={() => onNavigate({ screen: "story", seriesSlug: series.slug, episodeNumber: item.episodeNumber })}><span>Part {item.episodeNumber}</span>{item.title}</button></li>)}
