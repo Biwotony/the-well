@@ -227,3 +227,17 @@ test("reader pages stay free of internal approval and submission messaging", asy
     await expect(page.locator("body")).not.toContainText(/human.review|human editor|reviewed privately|recorded consent|submit your story|share a story safely|an editor reviews|consent, care/i);
   }
 });
+
+test("sharing uses only the public episode link and falls back when unavailable", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "share", { value: async (data: ShareData) => {
+      document.body.dataset.shared = JSON.stringify(data);
+      throw new DOMException("Unavailable", "NotAllowedError");
+    } });
+  });
+  await page.goto("/stories/learning-to-stay/episodes/1?content=demo");
+  await page.getByRole("button", { name: "Share this story" }).click();
+  await expect(page.getByRole("button", { name: "Copy link to share" })).toBeVisible();
+  const data = JSON.parse((await page.locator("body").getAttribute("data-shared"))!);
+  expect(data).toEqual({ title: expect.any(String), url: "https://ourhonestdays.com/stories/learning-to-stay/episodes/1" });
+});

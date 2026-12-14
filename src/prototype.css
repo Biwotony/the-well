@@ -1811,6 +1811,13 @@ body:has(.web-app) {
   list-style: none;
 }
 
+.web-journey-steps .journey-step small a {
+  color: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+
 .web-journey-steps .journey-step {
   min-height: 124px;
   padding-inline: 22px;
