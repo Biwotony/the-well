@@ -207,6 +207,10 @@ test("privacy, practice and unknown pages stay useful without live data", async 
   await expect(page.getByRole("button", { name: "Print this practice" })).toBeVisible();
   await page.getByRole("link", { name: "Privacy and contact" }).click();
   await expect(page.getByRole("heading", { name: "Reading and privacy" })).toBeVisible();
+  for (const mailbox of ["hello", "support", "privacy"]) {
+    const address = mailbox + "@ourhonestdays.com";
+    await expect(page.getByRole("link", { name: address })).toHaveAttribute("href", "mailto:" + address);
+  }
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   await page.goto("/unavailable");
   await expect(page.getByRole("heading", { name: "This page is unavailable." })).toBeVisible();
