@@ -106,6 +106,11 @@ test("search and RSS include public readings and exclude restricted pages", asyn
   assert.match(robots, /Sitemap: https:\/\/ourhonestdays.com\/sitemap.xml/);
   const sitemap = await read("sitemap.xml");
   const feed = await read("feed.xml");
+  for (const path of ["journeys/when-everyone-counts-on-you", "challenges/before-you-say-yes"]) {
+    assert.ok(sitemap.includes(path));
+    assert.ok((await read(path + ".html")).includes('rel="canonical" href="https://ourhonestdays.com/' + path + '"'));
+    assert.ok(!feed.includes(path));
+  }
   const shell = await read("app-shell.asset");
   assert.match(shell, /content="index, follow"/);
   assert.doesNotMatch(shell, /\b(?:real|true) stories\b/i);

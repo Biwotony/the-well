@@ -741,6 +741,18 @@ function StoryText({ body }: { body: string }) {
   })}</>;
 }
 
+function ShareStory({ path, title }: { path: string; title: string }) {
+  const [fallback, setFallback] = useState(false);
+  if (!navigator.share || fallback) return <CopyLink path={path} label="Copy link to share" />;
+  return <button type="button" className="web-text-button" onClick={async () => {
+    try {
+      await navigator.share({ title, url: "https://ourhonestdays.com" + path });
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) setFallback(true);
+    }
+  }}>Share this story</button>;
+}
+
 function CopyLink({ path, label }: { path: string; label: string }) {
   const [message, setMessage] = useState("");
   const link = "https://ourhonestdays.com" + path;
@@ -921,7 +933,7 @@ function ResponsiveWebsite({
       submission: "Story submissions — Our Honest Days",
     };
     const canonical = `https://ourhonestdays.com${websiteRoutePath(route)}`;
-    const description = selectedSeries?.summary ?? selectedJourney?.summary ?? (screen === "journey"
+    const description = selectedSeries?.summary ?? selectedJourney?.summary ?? selectedChallenge?.prompt ?? (screen === "journey"
       ? "Try a five-minute listening practice and two readings about difficult conversations."
       : "Read Christian stories about relationships, grief, forgiveness and beginning again, with space to reflect in private.");
     const image = selectedSeries ? cover(selectedSeries) : content.catalog.series[0] ? cover(content.catalog.series[0]) : defaultImage;
@@ -990,6 +1002,7 @@ function ResponsiveWebsite({
         {screen === "story" ? (
           <WebsiteStoryReader
             stories={content.catalog.series}
+            opened={episodesBySeries}
             error={content.error || (selectedSeries && episodeErrors.has(selectedSeries.id) ? "Episode unavailable" : null)}
             key={route.screen === "story" ? `${route.seriesSlug}-${route.episodeNumber}` : "reader"}
             currentEpisodeNumber={route.screen === "story" ? route.episodeNumber : 1}
@@ -1270,7 +1283,8 @@ function WebsiteStories({ catalog, error, loading, onNavigate, roomId }: { catal
   );
 }
 
-function WebsiteStoryReader({ currentEpisodeNumber, episodes, loading, onNavigate, series, stories, error }: {
+function WebsiteStoryReader({ currentEpisodeNumber, episodes, loading, onNavigate, series, stories, opened, error }: {
+  opened: Record<string, PublicStoryEpisode[]>;
   stories: PublicStorySeries[];
   error: string | null;
   currentEpisodeNumber: number;
@@ -1296,10 +1310,13 @@ function WebsiteStoryReader({ currentEpisodeNumber, episodes, loading, onNavigat
   }
 
   const aboutConversation = conversationSlugs.includes(series.slug);
-  const related = stories.find(item => item.id !== series.id && (aboutConversation
-    ? conversationSlugs.includes(item.slug)
-    : item.sensitiveTopics.some(topic => series.sensitiveTopics.includes(topic))))
-    ?? stories.find(item => item.id !== series.id);
+  // Use only the stories already loaded in this tab. Never store reading history.
+  const others = stories.filter(item => item.id !== series.id);
+  const unread = others.filter(item => !opened[item.id]?.length);
+  const candidates = unread.length ? unread : others;
+  const sharedTopics = (item: PublicStorySeries) => item.sensitiveTopics.filter(topic => series.sensitiveTopics.includes(topic)).length;
+  const related = (aboutConversation && candidates.find(item => conversationSlugs.includes(item.slug)))
+    || candidates.sort((a, b) => sharedTopics(b) - sharedTopics(a))[0];
 
   return (
     <main className="web-reader" data-testid="story-reader">
@@ -1319,6 +1336,7 @@ function WebsiteStoryReader({ currentEpisodeNumber, episodes, loading, onNavigat
             </ol>
           </details>
           <StoryText body={episode.body} />
+          <ShareStory key={episode.id} path={websiteRoutePath(storyPath(series, episode.episodeNumber))} title={series.title} />
           <div className="reader-reflection web-reader-checkin"><p className="kicker moss">A private pause</p><h2>What would help you receive this story with care?</h2><p>Your choice stays only in this browser session and is never sent to the database.</p><div className="web-reflection-options">{["I want to sit with this", "I want to talk with someone", "I am ready to keep reading"].map((option) => <button className={reflection === option ? "selected" : ""} key={option} onClick={() => setReflection(option)} aria-pressed={reflection === option}>{option}</button>)}</div>{reflection ? <p className="web-reflection-response" role="status">Your pause is noted for this session. Move at the pace that feels safe.</p> : null}</div>
           {aboutConversation && <RouteLink className="related-reading practice-link" to={{ screen: "journey" }} navigate={onNavigate}>
             <span className="kicker moss">A free five-minute practice</span><strong>When the plans change</strong>
@@ -1373,9 +1391,16 @@ function WebsiteJourney({ series, error, challenges, completedChallenges, journe
           <p>Take these steps at your own pace. Completed practices stay private for this visit and reset when you reload the page.</p>
           {firstChallenge ? <button className="primary-button mineral-button" onClick={() => onNavigate({ screen: "practice", challengeSlug: firstChallenge.slug })}>Open the first practice <ArrowRightIcon /></button> : null}
         </section>
-        {steps ? <ol className="web-journey-steps">{steps.map((step, index) => <JourneyStep key={step.id} number={String(step.stepNumber).padStart(2, "0")} title={step.title} description={step.description} state={step.challengeId && completedChallenges.has(step.challengeId) ? "done" : index === 0 ? "current" : "upcoming"} />)}</ol> : <p role="status">Loading the journey steps…</p>}
+        {steps ? <ol className="web-journey-steps">{steps.map((step, index) => {
+          const reading = series.find(item => step.description.startsWith("Read " + item.title + "."));
+          const description = reading ? <>
+            Read <RouteLink to={storyPath(reading)} navigate={onNavigate}>{reading.title}</RouteLink>
+            {step.description.slice(5 + reading.title.length)}
+          </> : step.description;
+          return <JourneyStep key={step.id} number={String(step.stepNumber).padStart(2, "0")} title={step.title} description={description} state={step.challengeId && completedChallenges.has(step.challengeId) ? "done" : index === 0 ? "current" : "upcoming"} />;
+        })}</ol> : <p role="status">Loading the journey steps…</p>}
       </div>
-      {firstChallenge ? <section className="web-today-card"><div><p className="kicker moss">Suggested practice · {firstChallenge.estimatedMinutes} minutes</p><h2>{firstChallenge.title}</h2><p>{firstChallenge.prompt}</p></div><button className="secondary-button" onClick={() => onComplete(firstChallenge.id)} aria-pressed={complete}>{complete ? <CheckCircledIcon /> : <LightningBoltIcon />}{complete ? "Completed for this session" : `Mark complete · +${firstChallenge.pointsReward} points`}</button></section> : null}
+      {firstChallenge ? <section className="web-today-card"><div><p className="kicker moss">Suggested practice · {firstChallenge.estimatedMinutes} minutes</p><h2>{firstChallenge.title}</h2><p>{firstChallenge.prompt}</p></div><button className="secondary-button" onClick={() => onComplete(firstChallenge.id)} aria-pressed={complete}>{complete ? <CheckCircledIcon /> : <LightningBoltIcon />}{complete ? "Completed for this session" : "Mark complete"}</button></section> : null}
     </main>
   );
 }
@@ -1609,7 +1634,7 @@ function EditorialQueueCard({ item, onReview }: { item: EditorialQueueItem; onRe
 function WebsitePractice({ challenge, complete, onComplete, onDone }: { challenge: PublicChallenge | undefined; complete: boolean; onComplete: () => void; onDone: () => void }) {
   if (!challenge) return <main className="web-page web-container"><PublicContentEmptyState error={null} loading={false} /></main>;
   return (
-    <main className="web-page web-practice" data-testid="practice-screen"><button className="web-back-button" onClick={onDone}><ArrowLeftIcon /> Back to journey</button><div className="web-practice-card"><p className="kicker moss">Practice · {challenge.estimatedMinutes} minutes</p><h1>{challenge.title}</h1><p className="web-practice-lede">Move gently and adapt this prompt to what is safe in your circumstances.</p><div className="web-practice-prompt"><span>01</span><p>{challenge.prompt}</p></div>{challenge.scriptureReference ? <blockquote><span>Read and reflect on this passage in your preferred translation.</span><cite>{challenge.scriptureReference}</cite></blockquote> : null}<p className="web-session-note">This completion is temporary and is not saved to an account.</p><button className="primary-button mineral-button" onClick={complete ? onDone : onComplete}>{complete ? <><CheckCircledIcon /> Done for this session</> : <>Complete practice · +{challenge.pointsReward} points</>}</button></div></main>
+    <main className="web-page web-practice" data-testid="practice-screen"><button className="web-back-button" onClick={onDone}><ArrowLeftIcon /> Back to journey</button><div className="web-practice-card"><p className="kicker moss">Practice · {challenge.estimatedMinutes} minutes</p><h1>{challenge.title}</h1><p className="web-practice-lede">Move gently and adapt this prompt to what is safe in your circumstances.</p><div className="web-practice-prompt"><span>01</span><p>{challenge.prompt}</p></div>{challenge.scriptureReference ? <blockquote><span>Read and reflect on this passage in your preferred translation.</span><cite>{challenge.scriptureReference}</cite></blockquote> : null}<p className="web-session-note">This completion is temporary and is not saved to an account.</p><button className="primary-button mineral-button" onClick={complete ? onDone : onComplete}>{complete ? <><CheckCircledIcon /> Done for this session</> : "Complete practice"}</button></div></main>
   );
 }
 
@@ -1806,7 +1831,7 @@ function PageIntro({ kicker, title, body }: { kicker: string; title: string; bod
   );
 }
 
-function JourneyStep({ number, title, description, state }: { number: string; title: string; description: string; state: "done" | "current" | "upcoming" }) {
+function JourneyStep({ number, title, description, state }: { number: string; title: string; description: ReactNode; state: "done" | "current" | "upcoming" }) {
   return (
     <li className={`journey-step ${state}`}>
       <span>{state === "done" ? <CheckCircledIcon /> : number}</span>
