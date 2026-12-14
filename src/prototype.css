@@ -3158,3 +3158,8 @@ body:has(.web-app) {
   .web-app:has(.listening-practice), .web-app .practice-intro, .web-app .practice-intro p { background: white; color: black; }
   .practice-prompts li { animation: none; }
 }
+
+.analytics-choice { padding-block: 24px; border-top: 1px solid currentColor; }
+.analytics-choice p { max-width: 70ch; line-height: 1.5; margin: 0 0 12px; }
+.analytics-choice > div { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
+.analytics-choice button[aria-pressed="true"] { text-decoration: underline; text-underline-offset: .25em; }
