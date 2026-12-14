@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { allowedAgents, validateAgentInput, validateAgentOutput } from '../supabase/functions/_shared/agent-contracts.ts'
+import { allowedAgents, contentFactoryDraft, narrativeWordCount, validateAgentInput, validateAgentOutput } from '../supabase/functions/_shared/agent-contracts.ts'
 import { parseGatewayJson } from '../supabase/functions/_shared/gateway-json.ts'
 
 test('all four agent contracts are present', () => {
@@ -19,7 +19,7 @@ test('content factory structured output requires a complete private draft', () =
     summary: 'A mature couple learns to speak honestly while keeping safety, respect, and faith in view.',
     featured_quote: 'Honesty became gentler when neither person had to disappear.',
     sensitive_topics: ['marital conflict'],
-    episode: { title: 'What they were trying to protect', excerpt: 'After years of avoiding one subject, they begin with a smaller and more honest question.', body: 'A'.repeat(900), reading_minutes: 7 },
+    episode: { title: 'What they were trying to protect', excerpt: 'After years of avoiding one subject, they begin with a smaller and more honest question.', body: 'One day '.repeat(1000), reading_minutes: 10 },
     reflection_questions: ['What would help this conversation feel safer?', 'What truth can be spoken without accusation?'],
     scripture_references: [{ reference: 'James 1:19', rationale: 'The passage frames listening and restraint without demanding silence.' }],
     editorial_notes: ['Confirm the Scripture context during human review.'],
@@ -27,6 +27,14 @@ test('content factory structured output requires a complete private draft', () =
     limitations: ['This is an original editorial draft, not testimony or professional advice.'],
   }
   assert.deepEqual(validateAgentOutput('content_factory', valid), [])
+  const short = 'story '.repeat(1999) + ' — ...\n\nReflection questions\n\n1. Will this count?'
+  assert.equal(narrativeWordCount(short), 1999)
+  assert.ok(validateAgentOutput('content_factory', { ...valid, episode: { ...valid.episode, body: short } })
+    .includes('$.episode.body:minimum_2000_narrative_words'))
+  const draft = contentFactoryDraft({ ...valid, episode: { ...valid.episode, body: valid.episode.body + '\n\nReflection questions\n\n1. Old question?' } })
+  assert.equal(draft.readingMinutes, 10)
+  assert.equal((draft.episodeBody.match(/Reflection questions/g) || []).length, 1)
+  assert.ok(draft.episodeBody.endsWith('2. ' + valid.reflection_questions[1]))
   assert.ok(validateAgentOutput('content_factory', { title: 'Incomplete' }).length > 0)
   assert.ok(validateAgentOutput('content_factory', { ...valid, title: '   ' }).some((error) => error.includes('too_short')))
 })

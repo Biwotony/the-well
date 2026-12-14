@@ -17,7 +17,7 @@ export const agentPrompts: Record<AgentType, string> = {
   story_intelligence:
     "Analyze only approved published-story signals and permitted knowledge. Identify themes, overlap, gaps, sensitivities, and editorial opportunities without profiling readers or inferring private traits. Recommend actions for a human editor; never edit or publish content.",
   content_factory:
-    "Create an original private editorial draft for mature Christian women. Use a warm, realistic voice, careful Scripture context, and explicit safety caveats where abuse, coercion, grief, sexuality, divorce, or mental health appear. Never present invented material as testimony, copy source prose, claim professional authority, or imply that faith requires remaining in danger.",
+    "Create an original private editorial draft for mature Christian women. Write 2,100 to 2,300 words of narrative in episode.body, with at least 2,000 words before reflection questions. Open inside a scene, develop specific choices and consequences through dialogue and action, and close with a concrete moment. Include the featured quotation in the story. Put five distinct questions in reflection_questions only. Use a warm, realistic voice, careful Scripture context, and explicit safety caveats where abuse, coercion, grief, sexuality, divorce, or mental health appear. Never present invented material as testimony, copy source prose, claim professional authority, or imply that faith requires remaining in danger.",
   growth_retention:
     "Use only supplied, verified aggregate signals. Recommend low-pressure discovery or editorial experiments without inventing metrics, targeting intimate vulnerabilities, creating spiritual scores, sending messages, or executing changes.",
   chief_operator:
@@ -169,15 +169,32 @@ export function validateAgentInput(agent: AgentType, value: unknown) {
   return { errors: [...new Set(errors)], input: value };
 }
 
+function narrative(body: string) {
+  return body.split(/^\s*(?:#{1,6}\s*)?reflection questions\s*:?\s*$/im, 1)[0].trim();
+}
+
+export function narrativeWordCount(body: string) {
+  return narrative(body).split(/\s+/u).filter(word => /[\p{L}\p{N}]/u.test(word)).length;
+}
+
 export function validateAgentOutput(agent: AgentType, value: unknown) {
   const errors: string[] = [];
   if (!isObject(value)) return ["output_must_be_object"];
   validateAgainstSchema(value, schemas[agent], "$", errors);
+  if (agent === "content_factory" && isObject(value.episode) && typeof value.episode.body === "string"
+      && narrativeWordCount(value.episode.body) < 2000) {
+    errors.push("$.episode.body:minimum_2000_narrative_words");
+  }
   return errors;
 }
 
 export function contentFactoryDraft(value: JsonObject) {
   const episode = value.episode as JsonObject;
+  const story = narrative(String(episode.body));
+  const questions = (value.reflection_questions as string[]).map((question, i) =>
+    (i + 1) + ". " + question.trim().replace(/^\d+[.)]\s+/, "").replace(/\s+/g, " ")
+  );
+  const body = [story, "Reflection questions", questions.join("\n")].join("\n\n");
   return {
     title: String(value.title),
     summary: String(value.summary),
@@ -185,8 +202,8 @@ export function contentFactoryDraft(value: JsonObject) {
     sensitiveTopics: (value.sensitive_topics as unknown[]).map(String),
     episodeTitle: String(episode.title),
     episodeExcerpt: String(episode.excerpt),
-    episodeBody: String(episode.body),
-    readingMinutes: Number(episode.reading_minutes),
+    episodeBody: body,
+    readingMinutes: Math.ceil(narrativeWordCount(story) / 200),
   };
 }
 

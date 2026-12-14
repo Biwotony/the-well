@@ -106,7 +106,9 @@ test("search and RSS include public readings and exclude restricted pages", asyn
   assert.match(robots, /Sitemap: https:\/\/ourhonestdays.com\/sitemap.xml/);
   const sitemap = await read("sitemap.xml");
   const feed = await read("feed.xml");
-  assert.match(await read("app-shell.asset"), /content="index, follow"/);
+  const shell = await read("app-shell.asset");
+  assert.match(shell, /content="index, follow"/);
+  assert.doesNotMatch(shell, /\b(?:real|true) stories\b/i);
   for (const route of ["studio", "share", "privacy"]) {
     assert.match(await read(route + ".html"), /content="noindex, nofollow, noarchive"/);
     assert.ok(!sitemap.includes("/" + route) && !feed.includes("/" + route));

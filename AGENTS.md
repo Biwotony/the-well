@@ -12,6 +12,10 @@
 
 - Use a brief branded loading state that lasts only while content loads, a gentle entrance as sections scroll into view, and a quiet article progress line. Keep native scrolling, immediate reading access and a reduced-motion alternative. Help readers return through relevant stories and a simple practice.
 
+## Story length
+
+- Write at least 2,000 words of original narrative per new story, excluding titles, summaries and reflection questions. Use specific scenes, dialogue and consequences to earn the length. Keep scripture in context and end with questions readers can use privately. Estimate reading time at 200 words per minute.
+
 ## Public reader copy
 
 - Keep approval steps, consent checklists, moderation and editor workflow claims off reader pages, metadata, footers and public invitations. Keep editorial safeguards and their controls in the private workspace.
