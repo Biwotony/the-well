@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { configured, preference, setPreference, watchPreference, pauseAnalytics, track, visit } from "./lib/analytics";
+import { useLayoutEffect, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-500.css";
@@ -687,6 +688,7 @@ function RouteLink({ to, navigate, children, ...props }: {
   return <a {...props} href={routeHref(to)} onClick={(event) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
     event.preventDefault();
+    if (props.className === "related-reading" && to.screen === "story") track("read_next");
     navigate(to);
   }}>{children}</a>;
 }
@@ -708,21 +710,36 @@ function ReadingLine() {
     const story = el?.closest("main")?.querySelector(".web-reader-body");
     if (!el || !story) return;
     let frame = 0;
+    let milestone = 0;
+    let seconds = 0;
+    let scrollSeen = false;
+    const marks = ["story_quarter", "story_half", "story_three_quarters", "story_end_visible"] as const;
+    const engagement = window.setInterval(() => {
+      if (document.visibilityState === "visible" && document.hasFocus() && scrollSeen && preference() === "allow" && ++seconds === 30) track("story_engaged");
+    }, 1000);
     const update = () => {
       frame = 0;
       const rect = story.getBoundingClientRect();
       const depth = (window.innerHeight * 0.8 - rect.top) / Math.max(1, rect.height);
+      const end = story.querySelector(".reflection-heading, .web-reader-checkin");
+      const height = end ? end.getBoundingClientRect().top - rect.top : rect.height;
+      const progress = (window.innerHeight * .8 - rect.top) / Math.max(1, height);
+      if (scrollSeen && preference() === "allow") {
+        while (milestone < marks.length && progress >= (milestone + 1) / 4) track(marks[milestone++]);
+      }
       el.style.transform = `scaleX(${Math.min(1, Math.max(0, depth))})`;
     };
     const tick = () => { if (!frame) frame = requestAnimationFrame(update); };
     const resize = new ResizeObserver(tick);
     resize.observe(story);
-    window.addEventListener("scroll", tick, { passive: true });
+    const onScroll = () => { scrollSeen = true; tick(); };
+    window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", tick);
     update();
     return () => {
       resize.disconnect();
-      window.removeEventListener("scroll", tick);
+      window.clearInterval(engagement);
+      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", tick);
       cancelAnimationFrame(frame);
     };
@@ -749,6 +766,7 @@ function ShareStory({ path, title }: { path: string; title: string }) {
   return <button type="button" className="web-text-button" onClick={async () => {
     try {
       await navigator.share({ title, url: "https://ourhonestdays.com" + path });
+      track("share");
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) setFallback(true);
     }
@@ -759,7 +777,7 @@ function CopyLink({ path, label }: { path: string; label: string }) {
   const [message, setMessage] = useState("");
   const link = "https://ourhonestdays.com" + path;
   return <div className="copy-link"><button type="button" className="web-text-button" onClick={async () => {
-    try { await navigator.clipboard.writeText(link); setMessage("Link copied"); }
+    try { await navigator.clipboard.writeText(link); track(path === "/feed.xml" ? "copy_feed_link" : "copy_story_link"); setMessage("Link copied"); }
     catch { setMessage(link); }
   }}>{label}</button>{message && <span role="status">{message}</span>}</div>;
 }
@@ -849,10 +867,13 @@ function ResponsiveWebsite({
     ? Object.fromEntries(demoJourneys.map((journey) => [journey.id, demoJourneySteps.filter((step) => step.journeyId === journey.id)]))
     : {});
   const [completedChallenges, setCompletedChallenges] = useState<Set<string>>(() => new Set());
-  const completeChallenge = (id: string) => setCompletedChallenges((current) => new Set(current).add(id));
+  const completeChallenge = (id: string) => {
+    if (!completedChallenges.has(id)) track("practice_complete");
+    setCompletedChallenges((current) => new Set(current).add(id));
+  };
 
   useEffect(() => {
-    const onPopState = () => { setMenuOpen(false); setRoute(readWebsiteRoute()); };
+    const onPopState = () => { pauseAnalytics(); setMenuOpen(false); setRoute(readWebsiteRoute()); };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
@@ -899,6 +920,11 @@ function ResponsiveWebsite({
   }, [repository, selectedJourney, stepsByJourney]);
 
   const navigate = (next: WebsiteRoute) => {
+    if (next.screen === "studio" && configured() && !demoMode) {
+      pauseAnalytics();
+      window.location.assign(routeHref(next));
+      return;
+    }
     window.history.pushState({}, "", routeHref(next));
     setRoute(next);
     setMenuOpen(false);
@@ -918,6 +944,14 @@ function ResponsiveWebsite({
     ? episodesBySeries[selectedSeries.id]?.find((episode) => episode.episodeNumber === route.episodeNumber)
     : undefined;
 
+  const [consent, setConsent] = useState(preference);
+  const allowChoice = !demoMode && configured() && !["studio", "submission", "missing"].includes(screen);
+  useEffect(() => watchPreference(() => setConsent(preference())), []);
+  useLayoutEffect(() => {
+    const ready = screen === "home" || screen === "stories" || (route.screen === "journey" && (!route.journeySlug || selectedJourney)) || selectedEpisode || selectedChallenge;
+    visit(allowChoice && ready ? screen : null, websiteRoutePath(route));
+  }, [allowChoice, consent, route, screen, selectedEpisode, selectedJourney, selectedChallenge]);
+
   useEffect(() => {
     const robots = document.querySelector('meta[name="robots"]');
     const visible = !demoMode && (screen === "home" || screen === "stories" || (route.screen === "journey" && (!route.journeySlug || selectedJourney)) || selectedEpisode || selectedChallenge);
@@ -932,7 +966,7 @@ function ResponsiveWebsite({
       journey: selectedJourney ? `${selectedJourney.title} — Our Honest Days` : "Guided journeys — Our Honest Days",
       practice: selectedChallenge ? `${selectedChallenge.title} — Our Honest Days` : "Practice — Our Honest Days",
       studio: "Editorial Studio — Our Honest Days",
-      submission: "Story submissions — Our Honest Days",
+      submission: "Page unavailable — Our Honest Days",
     };
     const canonical = `https://ourhonestdays.com${websiteRoutePath(route)}`;
     const description = selectedSeries?.summary ?? selectedJourney?.summary ?? selectedChallenge?.prompt ?? (screen === "journey"
@@ -1027,6 +1061,16 @@ function ResponsiveWebsite({
         ) : null}
       </div>
 
+      {allowChoice && <div className="web-container analytics-choice">
+        <p>May we use Google Analytics cookies to understand how people read and share stories? Google receives device and network information. Your reflections stay private.</p>
+        <div>
+          {(["allow", "decline"] as const).map(value => <button key={value} type="button" className="web-text-button" aria-pressed={consent === value} onClick={() => {
+            setPreference(value);
+            setConsent(value);
+          }}>{value === "allow" ? "Allow analytics" : "Decline analytics"}</button>)}
+          <span role="status">{consent === "allow" ? "Analytics on" : "Analytics off"}</span>
+        </div>
+      </div>}
       <SiteFooter onNavigate={navigate} />
       <WebsiteTabBar active={screen} onNavigate={navigate} />
 
@@ -1266,8 +1310,8 @@ function WebsiteStories({ catalog, error, loading, onNavigate, roomId }: { catal
         <RouteLink to={{ screen: "stories" }} navigate={onNavigate} aria-current={!room ? "page" : undefined}>All stories</RouteLink>
         {rooms.map(item => <RouteLink key={item.id} to={{ screen: "stories", room: item.id }} navigate={onNavigate} aria-current={room === item ? "page" : undefined}>{item.name.split(" ")[1]}</RouteLink>)}
       </nav>
-      {catalog.series.length ? <label className="web-story-search" htmlFor="story-search"><MagnifyingGlassIcon /><span className="sr-only">Search published stories</span><input id="story-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search titles and summaries" /></label> : null}
-      <p className="sr-only" role="status">{!loading && !error ? `${visibleStories.length} published ${visibleStories.length === 1 ? "story" : "stories"} found.` : ""}</p>
+      {catalog.series.length ? <label className="web-story-search" htmlFor="story-search"><MagnifyingGlassIcon /><span className="sr-only">Search stories</span><input id="story-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search titles and summaries" /></label> : null}
+      <p className="sr-only" role="status">{!loading && !error ? `${visibleStories.length} ${visibleStories.length === 1 ? "story" : "stories"} found.` : ""}</p>
       {visibleStories.length ? <div className="web-library-grid">
         {visibleStories.map((story, index) => (
           <RouteLink className={`web-library-card ${index === 0 ? "featured" : ""}`} key={story.id} navigate={onNavigate} to={storyPath(story)}>
@@ -1308,7 +1352,7 @@ function WebsiteStoryReader({ currentEpisodeNumber, episodes, loading, onNavigat
     return <main className="web-page web-container"><PublicContentEmptyState error={null} loading /></main>;
   }
   if (!episode) {
-    return <main className="web-page web-container"><section className="web-content-state"><p className="kicker mineral">Episode unavailable</p><h1>This episode is not published.</h1><p>You can find other stories in the library.</p><button className="secondary-button" onClick={() => onNavigate({ screen: "stories" })}>Return to stories</button></section></main>;
+    return <main className="web-page web-container"><section className="web-content-state"><p className="kicker mineral">Episode unavailable</p><h1>We couldn’t find this episode.</h1><p>You can find other stories in the library.</p><button className="secondary-button" onClick={() => onNavigate({ screen: "stories" })}>Return to stories</button></section></main>;
   }
 
   const aboutConversation = conversationSlugs.includes(series.slug);
@@ -1643,8 +1687,8 @@ function WebsitePractice({ challenge, complete, onComplete, onDone }: { challeng
 function WebsiteSubmission({ onDone }: { onDone: () => void }) {
   return (
     <main className="web-page web-container" data-testid="submission-unavailable">
-      <div className="web-page-intro"><h1>Story submissions are closed.</h1>
-        <p>Our Honest Days does not collect or store story text.</p>
+      <div className="web-page-intro"><h1>This page is unavailable.</h1>
+        <p>You can still explore all our stories.</p>
         <button className="web-text-button" onClick={onDone}>Return home</button>
       </div>
     </main>
@@ -1687,6 +1731,8 @@ function ReaderPrivacy() {
     <h2>Reading and privacy</h2>
     <p>You can read for free without an account. Search text stays on this page. Your reflection choices clear when you leave a story. Practice progress resets when you reload. We don’t save those answers to a database or use them to choose your next story.</p>
     <p>Our website host and Supabase receive technical requests to deliver pages and stories. These may include your IP address and the requested page. If you use an RSS app, that app manages your subscription. Only our editorial team needs to sign in. Supabase stores the editor’s session in their browser until sign-out or expiry.</p>
+    <h2>Optional analytics</h2>
+    <p>If you allow Google Analytics, Google receives device and network information to measure reading progress, sharing and visits from our campaigns. Analytics cookies last up to 30 days from your latest visit. We exclude search text, story titles, private answers and contact details. You can change your choice at the bottom of the page.</p>
     <h2>Contact and corrections</h2>
     <p>For a correction, privacy request or problem with the site, include the page link and leave out private details about yourself or others.</p>
     <p>For corrections or a note to the editor, write to <a href={`mailto:${editorialEmail}`}>{editorialEmail}</a>.</p>
@@ -1714,11 +1760,11 @@ function ListeningPractice({ series, onNavigate }: { series: PublicStorySeries[]
       </ol>
       <p className="kicker moss">A quiet prayer</p><p>God, help me listen with patience and speak honestly about what I need. Amen.</p>
       {readings.map(story => <RouteLink key={story.id} className="related-reading" to={storyPath(story)} navigate={onNavigate}><strong>{story.title}</strong></RouteLink>)}
-      <button className="web-text-button" onClick={() => window.print()}>Print this practice</button>
+      <button className="web-text-button" onClick={() => { track("guide_print"); window.print(); }}>Print this practice</button>
       <div className="guide-feedback">
         <h3>Would you try another six days?</h3>
         <p>We’re considering a seven-day guide to better conversations. Tell us which moment you’d like help with next, without sharing anyone’s personal details.</p>
-        <a className="web-text-button" href={"mailto:" + editorialEmail + "?subject=Seven%20Days%20of%20Better%20Conversations"}>Send feedback on the guide</a>
+        <a className="web-text-button" onClick={() => track("guide_feedback")} href={"mailto:" + editorialEmail + "?subject=Seven%20Days%20of%20Better%20Conversations"}>Send feedback on the guide</a>
         <p>This opens your email app. Sending feedback shares your email address with our editor and does not sign you up for updates.</p>
       </div>
     </div>
@@ -1733,7 +1779,6 @@ function SiteFooter({ onNavigate }: { onNavigate: Navigate }) {
         <RouteLink navigate={onNavigate} to={{ screen: "stories" }}>Stories</RouteLink>
         <RouteLink navigate={onNavigate} to={{ screen: "journey" }}>Journeys</RouteLink>
         <RouteLink navigate={onNavigate} to={{ screen: "privacy" }}>Privacy and contact</RouteLink>
-        <RouteLink navigate={onNavigate} to={{ screen: "studio" }}>Editorial sign-in</RouteLink>
       </nav>
       <div className="web-footer-note"><CopyLink path="/feed.xml" label="Copy RSS link" /></div>
     </div></footer>

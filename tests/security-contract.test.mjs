@@ -82,8 +82,10 @@ test("the browser uses guarded lifecycle transitions and never forges approval f
 
 test("the lean pilot does not accept or claim to store story submissions", async () => {
   const source = await readFile(prototypeUrl, "utf8");
-  assert.match(source, /Story submissions are closed/i);
-  assert.match(source, /Our Honest Days does not collect or store story text/i);
+  const closed = source.match(/function WebsiteSubmission[\s\S]*?\n}/)?.[0];
+  assert.ok(closed);
+  assert.match(closed, /Return home/);
+  assert.doesNotMatch(closed, /<form|<input|<textarea|fetch\(|supabase|submission[s ]|publication requires/i);
   assert.doesNotMatch(source, /Send for private review|Received safely/i);
 });
 

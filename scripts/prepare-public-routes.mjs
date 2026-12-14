@@ -14,7 +14,7 @@ const pages = [
   { path: "/journeys/when-everyone-counts-on-you", title: "When Everyone Counts on You", description: "Three stories about caring for others and a five-minute practice to try before your next promise." },
   { path: "/challenges/before-you-say-yes", title: "Before you say yes", description: "Take five minutes to think about the last favour you agreed to before checking your plans, with a reflection on James 1:19." },
   { path: "/studio", title: "Editorial Studio", private: true },
-  { path: "/share", title: "Story submissions", private: true },
+  { path: "/share", title: "Page unavailable", private: true },
   { path: "/privacy", title: "Privacy and contact", private: true },
 ];
 for (const entry of entries) {

@@ -75,9 +75,9 @@ test("public story discovery opens an episode and returns home", async ({ page }
 
 test("story search filters titles and summaries and recovers from no results", async ({ page }) => {
   await page.goto("/stories?content=demo");
-  const search = page.getByRole("searchbox", { name: "Search published stories" });
+  const search = page.getByRole("searchbox", { name: "Search stories" });
   await search.fill("patience");
-  await expect(page.getByTestId("stories-screen").getByRole("status")).toHaveText("1 published story found.");
+  await expect(page.getByTestId("stories-screen").getByRole("status")).toHaveText("1 story found.");
   await expect(page.getByRole("link", { name: /Read story/ })).toHaveCount(1);
   await search.fill("no-matching-story");
   await expect(page.getByText("No matching stories", { exact: true })).toBeVisible();
@@ -105,14 +105,14 @@ test("episode deep links reload and an unpublished episode has a recovery action
   await page.reload();
   await expect(page.getByRole("heading", { name: "Making room for the answer" })).toBeVisible();
   await page.goto("/stories/learning-to-stay/episodes/99?content=demo");
-  await expect(page.getByRole("heading", { name: "This episode is not published." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "We couldn’t find this episode." })).toBeVisible();
   await page.getByRole("button", { name: "Return to stories" }).click();
   await expect(page.getByTestId("stories-screen")).toBeVisible();
 });
 
 test("series overview lists published episodes and opens the selected part", async ({ page }) => {
   await page.goto("/stories/learning-to-stay/episodes/1?content=demo");
-  await page.getByText("Learning to Stay · 2 published parts", { exact: true }).click();
+  await page.getByText("Learning to Stay · 2 parts", { exact: true }).click();
   const overview = page.locator(".web-series-index");
   await expect(overview.getByRole("button", { name: /Part 1/ })).toHaveAttribute("aria-current", "page");
   await overview.getByRole("button", { name: /Part 2 Making room for the answer/ }).click();
@@ -170,8 +170,9 @@ test("expired Magic Links show a recoverable state without exposing provider det
 test("story submission remains honestly closed until safeguards are approved", async ({ page }) => {
   await page.goto("/share?content=demo");
   await expect(page.getByTestId("submission-unavailable")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Story submissions are closed." })).toBeVisible();
-  await expect(page.getByText(/Our Honest Days does not collect or store story text/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "This page is unavailable." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Return home" })).toBeVisible();
+  await expect(page.locator("main form")).toHaveCount(0);
   await expect(page.locator("textarea")).toHaveCount(0);
 });
 
@@ -228,7 +229,7 @@ test("reader pages stay free of internal approval and submission messaging", asy
   for (const path of ["/", "/stories", "/journeys", "/privacy", "/share", "/stories/learning-to-stay/episodes/1"]) {
     await page.goto(path + "?content=demo");
     await expect(page.getByRole("main")).toBeVisible();
-    await expect(page.locator("body")).not.toContainText(/human.review|human editor|reviewed privately|recorded consent|submit your story|share a story safely|an editor reviews|consent, care/i);
+    await expect(page.locator("body")).not.toContainText(/human.review|human editor|reviewed privately|recorded consent|submit your story|share a story safely|an editor reviews|consent, care|editorial sign-in|publication checks|story submissions|published parts|featured published story|private by default/i);
   }
 });
 
