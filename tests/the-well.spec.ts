@@ -26,7 +26,7 @@ test("mobile navigation opens without horizontal overflow", async ({ page }) => 
   await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
   await page.getByRole("button", { name: "Open menu" }).click();
   await expect(page.getByRole("navigation", { name: "Mobile navigation" })).toBeVisible();
-  await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("button", { name: "Stories" }).click();
+  await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("link", { name: "Stories" }).click();
   await expect(page.getByTestId("stories-screen")).toBeVisible();
 
   const layout = await page.evaluate(() => ({
@@ -54,7 +54,7 @@ test("public story discovery opens an episode and returns home", async ({ page }
   await expect(page.getByText(/Local demonstration content/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Learning to Stay" })).toBeVisible();
 
-  await page.getByRole("button", { name: /Read this story/i }).first().click();
+  await page.getByRole("link", { name: /Read this story/i }).first().click();
   await expect(page.getByTestId("story-reader")).toBeVisible();
   await expect(page.getByRole("heading", { name: "The argument beneath the argument" })).toBeVisible();
   await expect(page).toHaveURL(/\/stories\/learning-to-stay\/episodes\/1\?content=demo$/);
@@ -69,7 +69,7 @@ test("public story discovery opens an episode and returns home", async ({ page }
   await expect(page.getByRole("heading", { name: "The argument beneath the argument" })).toBeVisible();
   await page.getByRole("button", { name: "Back to Stories" }).click();
   await expect(page.getByTestId("stories-screen")).toBeVisible();
-  await page.getByRole("button", { name: /^OUR HONEST DAYS/ }).click();
+  await page.getByRole("link", { name: /^OUR HONEST DAYS/ }).click();
   await expect(page.getByTestId("home-screen")).toBeVisible();
 });
 
@@ -78,19 +78,19 @@ test("story search filters titles and summaries and recovers from no results", a
   const search = page.getByRole("searchbox", { name: "Search published stories" });
   await search.fill("patience");
   await expect(page.getByTestId("stories-screen").getByRole("status")).toHaveText("1 published story found.");
-  await expect(page.getByRole("button", { name: /Read story/ })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /Read story/ })).toHaveCount(1);
   await search.fill("no-matching-story");
   await expect(page.getByText("No matching stories", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Clear search" }).click();
   await expect(search).toHaveValue("");
-  await expect(page.getByRole("button", { name: /Read story/ })).toHaveCount(2);
+  await expect(page.getByRole("link", { name: /Read story/ })).toHaveCount(2);
 });
 
 test("completion belongs to its challenge, survives navigation and resets on reload", async ({ page }) => {
   await page.goto("/challenges/return-with-gentleness?content=demo");
   await page.getByRole("button", { name: /Complete practice/ }).click();
   await expect(page.getByRole("button", { name: "Done for this session" })).toBeVisible();
-  await page.getByRole("button", { name: /^OUR HONEST DAYS/ }).click();
+  await page.getByRole("link", { name: /^OUR HONEST DAYS/ }).click();
   await page.getByRole("button", { name: "Begin this practice" }).click();
   await expect(page.getByRole("button", { name: /Complete practice/ })).toBeVisible();
   await page.getByRole("button", { name: /Complete practice/ }).click();
@@ -133,7 +133,7 @@ for (const width of [375, 430, 768, 1024, 1280, 1440, 1920]) {
 
 test("journey practice completion changes the visible state", async ({ page }) => {
   await page.goto("/?content=demo");
-  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Journeys", exact: true }).click();
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Journeys", exact: true }).click();
   await expect(page.getByTestId("journey-screen")).toBeVisible();
   await page.getByRole("button", { name: /A More Generous Listening/ }).click();
   await expect(page).toHaveURL(/\/journeys\/a-more-generous-listening\?content=demo$/);
@@ -152,7 +152,8 @@ test("editorial studio requires an authorized session and remains protected afte
 });
 
 test("Magic Link form reports an unconnected environment without leaking a secret", async ({ page }) => {
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.goto("/studio");
+  await page.getByRole("button", { name: "Sign in as an editor" }).click();
   await page.getByLabel("Email address").fill("reader@example.com");
   await page.getByRole("button", { name: "Email my Magic Link" }).click();
   await expect(page.getByRole("status")).toContainText("Authentication is unavailable");
@@ -169,7 +170,60 @@ test("expired Magic Links show a recoverable state without exposing provider det
 test("story submission remains honestly closed until safeguards are approved", async ({ page }) => {
   await page.goto("/share?content=demo");
   await expect(page.getByTestId("submission-unavailable")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "The private submission channel is not open yet." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Story submissions are closed." })).toBeVisible();
   await expect(page.getByText(/Our Honest Days does not collect or store story text/)).toBeVisible();
   await expect(page.locator("textarea")).toHaveCount(0);
+});
+
+test("rooms open filtered libraries and preserve browser history", async ({ page }) => {
+  await page.goto("/?content=demo");
+  await expect(page.locator(".web-story-grid")).not.toContainText("Learning to Stay");
+  await page.getByRole("link", { name: /Marriage Room/ }).click();
+  await expect(page).toHaveURL(/room=marriage/);
+  await expect(page.getByRole("heading", { name: "The Marriage Room" })).toBeVisible();
+  await page.getByRole("link", { name: "All stories", exact: true }).click();
+  await expect(page.locator(".web-library-card")).toHaveCount(2);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "The Marriage Room" })).toBeVisible();
+});
+
+test("mobile reading starts above the fold and honours reduced motion", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?content=demo");
+  const link = page.getByRole("link", { name: "Read this story" });
+  await expect(link).toBeInViewport();
+  await expect(page.locator(".web-hero-copy")).toHaveCSS("animation-name", "none");
+  await link.click();
+  await expect(page.getByRole("button", { name: "Copy story link" })).toBeVisible();
+  await expect(page.locator(".reading-line")).toHaveCount(1);
+  await page.getByRole("button", { name: /Continue to Part 2/ }).click();
+  await expect(page.getByRole("link", { name: /Read next/ })).toHaveCount(1);
+});
+
+test("privacy, practice and unknown pages stay useful without live data", async ({ page }) => {
+  await page.goto("/journeys");
+  await expect(page.getByRole("heading", { name: "When the plans change" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Print this practice" })).toBeVisible();
+  await page.getByRole("link", { name: "Privacy and contact" }).click();
+  await expect(page.getByRole("heading", { name: "Reading and privacy" })).toBeVisible();
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  await page.goto("/unavailable");
+  await expect(page.getByRole("heading", { name: "This page is unavailable." })).toBeVisible();
+  await page.goto("/stories");
+  await expect(page.getByTestId("stories-screen")).toBeVisible();
+  // Vite rejects malformed request paths before React runs. Exercise the same URL on history traversal.
+  await page.evaluate(() => {
+    window.history.pushState({}, "", "/stories/%ZZ/episodes/1");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect(page.getByRole("heading", { name: "This page is unavailable." })).toBeVisible();
+});
+
+test("reader pages stay free of internal approval and submission messaging", async ({ page }) => {
+  for (const path of ["/", "/stories", "/journeys", "/privacy", "/share", "/stories/learning-to-stay/episodes/1"]) {
+    await page.goto(path + "?content=demo");
+    await expect(page.getByRole("main")).toBeVisible();
+    await expect(page.locator("body")).not.toContainText(/human.review|human editor|reviewed privately|recorded consent|submit your story|share a story safely|an editor reviews|consent, care/i);
+  }
 });

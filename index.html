@@ -5,26 +5,33 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Our Honest Days shares human-reviewed Christian stories, guided journeys, and thoughtful practices for real life."
+      content="Read Christian stories about relationships, grief, forgiveness and beginning again, with space to reflect in private."
     />
-    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://ourhonestdays.com/" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#fffaf2" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Our Honest Days" />
-    <meta property="og:title" content="Our Honest Days — Real stories rooted in faith" />
-    <meta property="og:description" content="Human-reviewed Christian stories, guided journeys, and thoughtful practices for real life." />
+    <meta property="og:title" content="Our Honest Days — Christian stories for relationships and change" />
+    <meta property="og:description" content="Read Christian stories about relationships, grief, forgiveness and beginning again, with space to reflect in private." />
     <meta property="og:url" content="https://ourhonestdays.com/" />
-    <meta property="og:image" content="https://ourhonestdays.com/assets/the-well/hero-learning-to-stay.webp" />
+    <meta property="og:image" content="https://ourhonestdays.com/assets/the-well/stories/grace-and-boundaries.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preload" as="image" href="/assets/the-well/hero-learning-to-stay-768.webp" media="(max-width: 768px)" fetchpriority="high" />
-    <link rel="preload" as="image" href="/assets/the-well/hero-learning-to-stay.webp" media="(min-width: 769px)" fetchpriority="high" />
-    <title>Our Honest Days — Real stories rooted in faith</title>
+    <link rel="alternate" type="application/rss+xml" href="/feed.xml" title="Our Honest Days" />
+    <link rel="preconnect" href="https://najwlozwzcvlbwkbrmxt.supabase.co" crossorigin />
+    <style>
+      html { background: #f8f0e4 }
+      #root .app-loading { display:grid; place-content:center; min-height:100svh; gap:16px; text-align:center; font:600 16px/1.5 system-ui,sans-serif; color:#261e1a; background:#f8f0e4 }
+      #root .app-loading::before { content:""; width:38px; height:19px; margin:auto; border-radius:40px 40px 0 0; background:#ad3e28; border-bottom:3px solid #f8f0e4; box-shadow:0 2px #ad3e28; transform-origin:bottom }
+      @media (prefers-reduced-motion:no-preference) { #root .app-loading::before { animation:rise 900ms ease-in-out infinite alternate } }
+      @keyframes rise { from { opacity:.5; transform:scaleY(.5) } }
+    </style>
+    <title>Our Honest Days — Christian stories for relationships and change</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="app-loading" role="status">Our Honest Days</div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

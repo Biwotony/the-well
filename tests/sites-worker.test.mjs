@@ -99,14 +99,31 @@ test("deployment packaging removes index.html so the root reaches the Worker", a
   assert.equal(packageManifest.scripts["build:sites"], "pnpm build && node scripts/prepare-sites-build.mjs --deployment");
 });
 
-test("keeps the protected technical preview out of search indexes", async () => {
-  const [index, robots] = await Promise.all([
-    readFile(new URL("../index.html", import.meta.url), "utf8"),
-    readFile(new URL("../public/robots.txt", import.meta.url), "utf8"),
-  ]);
-
-  assert.match(index, /<meta name="robots" content="noindex, nofollow, noarchive" \/>/);
-  assert.match(robots, /User-agent: \*\s+Disallow: \//);
+test("search and RSS include public readings and exclude restricted pages", async () => {
+  const read = path => readFile(new URL("../dist/client/" + path, import.meta.url), "utf8");
+  const robots = await read("robots.txt");
+  assert.doesNotMatch(robots, /^Disallow: \/\s*$/m);
+  assert.match(robots, /Sitemap: https:\/\/ourhonestdays.com\/sitemap.xml/);
+  const sitemap = await read("sitemap.xml");
+  const feed = await read("feed.xml");
+  const shell = await read("app-shell.asset");
+  assert.match(shell, /content="index, follow"/);
+  assert.doesNotMatch(shell, /\b(?:real|true) stories\b/i);
+  for (const route of ["studio", "share", "privacy"]) {
+    assert.match(await read(route + ".html"), /content="noindex, nofollow, noarchive"/);
+    assert.ok(!sitemap.includes("/" + route) && !feed.includes("/" + route));
+  }
+  const entries = JSON.parse(await readFile(new URL("../content/public-reading-index.json", import.meta.url)));
+  assert.equal((feed.match(/<item>/g) ?? []).length, entries.length);
+  for (const { slug, episode, image } of entries) {
+    const path = `stories/${slug}/episodes/${episode}`;
+    const html = await read(path + ".html");
+    assert.ok(html.includes(`rel="canonical" href="https://ourhonestdays.com/${path}"`));
+    assert.ok(html.includes(`property="og:image" content="https://ourhonestdays.com${image}"`));
+    assert.ok(sitemap.includes(path) && feed.includes(path));
+    assert.match(html, /content="index, follow"/);
+    await access(new URL("../dist/client" + image, import.meta.url));
+  }
 });
 
 test("adds security headers to both assets and app-route fallbacks", async () => {

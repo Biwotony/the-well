@@ -41,7 +41,7 @@ The production database remains empty of public story, journey and challenge rec
 - PR 4 uses the managed worktree at `C:\Users\User\.codex\worktrees\pr4-secure-pilot\THE WELL`.
 - Production Supabase was inspected read-only and remains unchanged.
 - The Site deployment is live and public at the owner's explicit request; search indexing remains disabled.
-- Production contains no Auth user matching `tonycheruiyot30@gmail.com`, so real editor authentication has not been claimed.
+- Production contains no Auth user matching the privately approved account, so real editor authentication has not been claimed.
 
 ## Integrity statement
 

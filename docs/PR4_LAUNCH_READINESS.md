@@ -38,7 +38,7 @@ Blockers:
 
 - no approved isolated Supabase environment for real publication-write tests;
 - pending publication-hardening migration is not deployed to production;
-- the approved admin identity `tonycheruiyot30@gmail.com` is recorded, but its Auth user and database role are not yet provisioned;
+- the approved admin identity is recorded, but its Auth user and database role are not yet provisioned;
 - real Magic Link delivery, callback, session restoration and logout are untested;
 - human approval and audit records have not been proven through real database writes;
 - legacy shared-project table disposition is contained but not formally approved;
@@ -68,7 +68,7 @@ No `CONTRIBUTING.md` or additional repository agent guide was found.
 ## Next approval sequence
 
 1. Approve a disposable Supabase branch or project for the actor-matrix test.
-2. Provision the approved administrator identity `tonycheruiyot30@gmail.com` after the isolated test passes.
+2. Provision the approved administrator identity after the isolated test passes.
 3. Review the evidence and explicitly approve the production migration.
 4. Approve privacy, safeguarding, feedback and the first 5–10 original stories.
 5. Test named external access and explicitly authorize Gate C invitations.
