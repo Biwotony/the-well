@@ -206,12 +206,17 @@ test("privacy, practice and unknown pages stay useful without live data", async 
   await page.goto("/journeys");
   await expect(page.getByRole("heading", { name: "When the plans change" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Print this practice" })).toBeVisible();
-  await page.getByRole("link", { name: "Privacy and contact" }).click();
+  await page.getByRole("navigation", { name: "Footer navigation" }).getByRole("link", { name: "About", exact: true }).click();
+  await expect(page).toHaveURL(/\/about$/);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Room for an honest conversation." })).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/Supabase|IP address|Gmail|Google Analytics/);
+  await expect(page.getByRole("link", { name: "hello@ourhonestdays.com" })).toHaveAttribute("href", "mailto:hello@ourhonestdays.com");
+  await expect(page.getByRole("link", { name: "Join our free email list" })).toHaveAttribute("href", /^mailto:hello@ourhonestdays\.com\?subject=Join/);
+  await page.getByRole("link", { name: "Read our Privacy & Analytics Policy" }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
   await expect(page.getByRole("heading", { name: "Reading and privacy" })).toBeVisible();
-  for (const mailbox of ["hello", "support", "privacy"]) {
-    const address = mailbox + "@ourhonestdays.com";
-    await expect(page.getByRole("link", { name: address })).toHaveAttribute("href", "mailto:" + address);
-  }
+  await expect(page.getByRole("link", { name: "privacy@ourhonestdays.com" })).toHaveAttribute("href", "mailto:privacy@ourhonestdays.com");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   await page.goto("/unavailable");
   await expect(page.getByRole("heading", { name: "This page is unavailable." })).toBeVisible();
@@ -226,7 +231,7 @@ test("privacy, practice and unknown pages stay useful without live data", async 
 });
 
 test("reader pages stay free of internal approval and submission messaging", async ({ page }) => {
-  for (const path of ["/", "/stories", "/journeys", "/privacy", "/share", "/stories/learning-to-stay/episodes/1"]) {
+  for (const path of ["/", "/stories", "/journeys", "/about", "/privacy", "/share", "/stories/learning-to-stay/episodes/1"]) {
     await page.goto(path + "?content=demo");
     await expect(page.getByRole("main")).toBeVisible();
     await expect(page.locator("body")).not.toContainText(/human.review|human editor|reviewed privately|recorded consent|submit your story|share a story safely|an editor reviews|consent, care|editorial sign-in|publication checks|story submissions|published parts|featured published story|private by default/i);

@@ -1,3 +1,16 @@
+// Retire only the original shared photos. A new Studio cover takes precedence.
+const sharedPhotos = new Map<string, string>([
+  ["when-your-husband-keeps-saying-no", "/assets/the-well/stories/intimacy-after-distance.jpg"],
+  ["the-daughter-who-always-says-yes", "/assets/the-well/stories/grace-and-boundaries.jpg"],
+  ["the-list-on-the-fridge", "/assets/the-well/stories/conflict-repair.jpg"],
+  ["one-seat-by-the-window", "/assets/the-well/stories/grace-and-boundaries.jpg"],
+  ["fourteen-seconds-of-mum", "/assets/the-well/stories/beginning-again-after-loss.jpg"],
+  ["the-apology-after-school", "/assets/the-well/story-grace-in-the-quiet.webp"],
+  ["the-woman-in-the-class-photo", "/assets/the-well/stories/beginning-again-after-loss.jpg"],
+  ["the-spare-key", "/assets/the-well/stories/intimacy-after-distance.jpg"],
+  ["the-sunday-i-sat-down", "/assets/the-well/stories/intimacy-after-distance.jpg"],
+]);
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseClient } from "./supabase";
 
@@ -174,7 +187,9 @@ export function createSupabasePublicContentRepository(client: SupabaseClient): P
         title: row.title,
         summary: row.summary,
         featuredQuote: row.featured_quote,
-        coverUrl: row.cover_url,
+        coverUrl: sharedPhotos.get(row.slug) === row.cover_url
+          ? `/assets/the-well/stories/${row.slug}.jpg`
+          : row.cover_url,
         sensitiveTopics: row.sensitive_topics ?? [],
         publishedAt: row.published_at,
       }));

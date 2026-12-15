@@ -74,12 +74,13 @@ import {
 import { demoChallenges, demoEpisodes, demoJourneys, demoJourneySteps, demoPublicContentRepository, demoSeries } from "./lib/public-content-fixtures";
 
 type RootScreen = "home" | "stories" | "journey" | "studio";
-type WebsiteScreen = RootScreen | "story" | "practice" | "submission" | "privacy" | "missing";
+type WebsiteScreen = RootScreen | "story" | "practice" | "submission" | "about" | "privacy" | "missing";
 type PrototypeMode = "website" | "device";
 
 type WebsiteRoute =
   | { screen: "home" }
   | { screen: "stories"; room?: string }
+  | { screen: "about" }
   | { screen: "privacy" }
   | { screen: "missing" }
   | { screen: "story"; seriesSlug: string; episodeNumber: number }
@@ -693,7 +694,6 @@ function RouteLink({ to, navigate, children, ...props }: {
   }}>{children}</a>;
 }
 
-const supportEmail = "support@ourhonestdays.com";
 const privacyEmail = "privacy@ourhonestdays.com";
 const editorialEmail = "hello@ourhonestdays.com";
 const conversationSlugs = ["when-a-hard-conversation-needs-more-grace", "when-conflict-becomes-the-only-language-you-share"];
@@ -813,12 +813,14 @@ function readWebsiteRoute(): WebsiteRoute {
   if (parts[0] === "journeys" && parts.length <= 2) return { screen: "journey", journeySlug: parts[1] };
   if (parts[0] === "challenges" && parts.length === 2) return { screen: "practice", challengeSlug: parts[1] };
   if (parts.length === 1 && parts[0] === "studio") return { screen: "studio" };
+  if (parts.length === 1 && parts[0] === "about") return { screen: "about" };
   if (parts.length === 1 && parts[0] === "privacy") return { screen: "privacy" };
   if (parts.length === 1 && parts[0] === "share") return { screen: "submission" };
   return { screen: "missing" };
 }
 
 function websiteRoutePath(route: WebsiteRoute) {
+  if (route.screen === "about") return "/about";
   if (route.screen === "privacy") return "/privacy";
   if (route.screen === "stories") return "/stories";
   if (route.screen === "story") return `/stories/${encodeURIComponent(route.seriesSlug)}/episodes/${route.episodeNumber}`;
@@ -954,12 +956,13 @@ function ResponsiveWebsite({
 
   useEffect(() => {
     const robots = document.querySelector('meta[name="robots"]');
-    const visible = !demoMode && (screen === "home" || screen === "stories" || (route.screen === "journey" && (!route.journeySlug || selectedJourney)) || selectedEpisode || selectedChallenge);
+    const visible = !demoMode && (screen === "about" || screen === "home" || screen === "stories" || (route.screen === "journey" && (!route.journeySlug || selectedJourney)) || selectedEpisode || selectedChallenge);
     robots?.setAttribute("content", visible ? "index, follow" : "noindex, nofollow, noarchive");
     if (demoMode) return;
     const names: Record<WebsiteScreen, string> = {
       home: "Our Honest Days — Christian stories for relationships and change",
-      privacy: "Privacy and contact — Our Honest Days",
+      about: "About Our Honest Days",
+      privacy: "Privacy & Analytics Policy — Our Honest Days",
       missing: "Page unavailable — Our Honest Days",
       stories: "Stories — Our Honest Days",
       story: selectedEpisode ? `${selectedEpisode.title} — Our Honest Days` : "Story — Our Honest Days",
@@ -969,7 +972,7 @@ function ResponsiveWebsite({
       submission: "Page unavailable — Our Honest Days",
     };
     const canonical = `https://ourhonestdays.com${websiteRoutePath(route)}`;
-    const description = selectedSeries?.summary ?? selectedJourney?.summary ?? selectedChallenge?.prompt ?? (screen === "journey"
+    const description = screen === "about" ? "Original fiction and grounded Christian reflections on marriage, grief, caregiving and starting again." : screen === "privacy" ? "How we handle reading privacy, email and optional analytics." : selectedSeries?.summary ?? selectedJourney?.summary ?? selectedChallenge?.prompt ?? (screen === "journey"
       ? "Try a five-minute listening practice and two readings about difficult conversations."
       : "Read Christian stories about relationships, grief, forgiveness and beginning again, with space to reflect in private.");
     const image = selectedSeries ? cover(selectedSeries) : content.catalog.series[0] ? cover(content.catalog.series[0]) : defaultImage;
@@ -998,6 +1001,7 @@ function ResponsiveWebsite({
       />
 
       <div id="main-content" tabIndex={-1}>
+        {screen === "about" && <ReaderAbout onNavigate={navigate} />}
         {screen === "privacy" && <ReaderPrivacy />}
         {screen === "missing" && <main className="web-page web-container"><h1>This page is unavailable.</h1><RouteLink className="web-text-button" to={{ screen: "stories" }} navigate={navigate}>Browse the stories</RouteLink></main>}
         {screen === "home" ? (
@@ -1169,7 +1173,7 @@ function SiteHeader({
         </nav>
         <div className="web-header-actions">
           {signedIn || active === "studio" ? <button className="web-sign-in" disabled={checkingAccess} onClick={handleAuthAction}><PersonIcon /> {authLabel}</button> :
-            <RouteLink className="web-sign-in" to={{ screen: "privacy" }} navigate={onNavigate}>About us</RouteLink>}
+            <RouteLink className="web-sign-in" to={{ screen: "about" }} navigate={onNavigate}>About us</RouteLink>}
           <button
             className="web-menu-button"
             aria-controls="web-mobile-menu"
@@ -1185,7 +1189,7 @@ function SiteHeader({
         {navigation.map((item) => (
           <RouteLink key={item.id} to={item.route} navigate={onNavigate}>{item.label}</RouteLink>
         ))}
-        <RouteLink to={{ screen: "privacy" }} navigate={onNavigate}>About and privacy</RouteLink>
+        <RouteLink to={{ screen: "about" }} navigate={onNavigate}>About us</RouteLink>
         {signedIn && <button onClick={handleAuthAction}>{authLabel}</button>}
       </nav>
     </header>
@@ -1716,7 +1720,7 @@ function WebsiteTabBar({ active, onNavigate }: { active: WebsiteScreen; onNaviga
     { id: "home" as const, label: "Home", icon: <HomeIcon />, route: { screen: "home" } as WebsiteRoute },
     { id: "stories" as const, label: "Stories", icon: <ReaderIcon />, route: { screen: "stories" } as WebsiteRoute },
     { id: "journey" as const, label: "Journey", icon: <SewingPinIcon />, route: { screen: "journey" } as WebsiteRoute },
-    { id: "privacy" as const, label: "About", icon: <PersonIcon />, route: { screen: "privacy" } as WebsiteRoute },
+    { id: "about" as const, label: "About", icon: <PersonIcon />, route: { screen: "about" } as WebsiteRoute },
   ];
   return <nav className="web-tab-bar" aria-label="Mobile primary navigation">{items.map((item) => {
     const current = item.id === active || (active === "story" && item.id === "stories");
@@ -1724,24 +1728,38 @@ function WebsiteTabBar({ active, onNavigate }: { active: WebsiteScreen; onNaviga
   })}</nav>;
 }
 
+function ReaderAbout({ onNavigate }: { onNavigate: Navigate }) {
+  return <main className="web-page web-container reader-info reader-about">
+    <div className="web-page-intro"><p className="kicker">About Our Honest Days</p><h1>Room for an honest conversation.</h1></div>
+    <p>Perhaps you’ve lain awake beside someone you love, wondering how to begin a conversation you’ve already had a hundred times in your head. Perhaps you still reach for the phone to call someone you miss.</p>
+    <p>We write for people living through the quiet, complicated seasons of ordinary life. At <em>Our Honest Days</em>, you’ll find original, character-driven fiction and grounded Christian reflections on marriage, grief, caregiving, church life and starting again.</p>
+    <p>We hope you’ll recognise a little of your own life in these stories, feel less alone and find words for the conversations that matter to you.</p>
+    <h2>How we work</h2>
+    <p>You can read our <RouteLink to={{ screen: "stories" }} navigate={onNavigate}>stories</RouteLink> for free. Our <RouteLink to={{ screen: "journey" }} navigate={onNavigate}>guided reflections</RouteLink> give you questions to sit with on your own or explore with a small group.</p>
+    <p>If you’d like to use a story with your church, write to us about printed discussion guides and church licences.</p>
+    <h2>Privacy &amp; care</h2>
+    <p>We don’t sell your data or save your private reflection answers. <RouteLink to={{ screen: "privacy" }} navigate={onNavigate}>Read our Privacy &amp; Analytics Policy</RouteLink>.</p>
+    <p><em>This site offers reflection and education. It cannot provide personal counselling, medical advice, or an emergency response.</em></p>
+    <h2>Stay in touch</h2>
+    <p><a href={"mailto:" + editorialEmail + "?subject=Join%20the%20free%20story%20list&body=Please%20add%20me%20to%20the%20free%20Our%20Honest%20Days%20email%20list%20for%20new%20stories."}>Join our free email list</a> to hear when we publish a new story. Send the prepared email to request a place on the list. You can also <a href="/feed.xml">follow via RSS</a>.</p>
+    <p>For corrections, church enquiries or a note about a story, write to <a href={"mailto:" + editorialEmail}>{editorialEmail}</a>. For corrections, please include the page link and leave out private details about yourself or others.</p>
+    <aside className="about-note"><strong>An editorial note</strong><p>We sometimes use AI to help develop a piece. The artwork illustrates the stories. It doesn’t depict the people who write to us.</p></aside>
+  </main>;
+}
+
 function ReaderPrivacy() {
   return <main className="web-page web-container reader-info">
-    <div className="web-page-intro"><p className="kicker">About Our Honest Days</p><h1>Room for an honest conversation</h1></div>
-    <p>We publish Christian editorial reflections about relationships, grief, trust and starting again. Some pieces are developed with AI assistance. The artwork illustrates the themes, and the people pictured do not represent contributors.</p>
+    <div className="web-page-intro"><p className="kicker">Our Honest Days</p><h1>Privacy &amp; Analytics Policy</h1></div>
     <h2>Reading and privacy</h2>
-    <p>You can read for free without an account. Search text stays on this page. Your reflection choices clear when you leave a story. Practice progress resets when you reload. We don’t save those answers to a database or use them to choose your next story.</p>
-    <p>Our website host and Supabase receive technical requests to deliver pages and stories. These may include your IP address and the requested page. If you use an RSS app, that app manages your subscription. Only our editorial team needs to sign in. Supabase stores the editor’s session in their browser until sign-out or expiry.</p>
+    <p>You can read without an account. Search text stays on this page. Reflection choices clear when you leave a story and practice progress resets when you reload. We don’t save private answers to a database or sell your data.</p>
+    <p>Our website host and Supabase receive technical requests to deliver pages and stories. These may include your IP address and the requested page. If you sign in, Supabase manages your email address and session.</p>
     <h2>Optional analytics</h2>
-    <p>If you allow Google Analytics, Google receives device and network information to measure reading progress, sharing and visits from our campaigns. Analytics cookies last up to 30 days from your latest visit. We exclude search text, story titles, private answers and contact details. You can change your choice at the bottom of the page.</p>
-    <h2>Contact and corrections</h2>
-    <p>For a correction, privacy request or problem with the site, include the page link and leave out private details about yourself or others.</p>
-    <p>For corrections or a note to the editor, write to <a href={`mailto:${editorialEmail}`}>{editorialEmail}</a>.</p>
-    <p>For help with the site, email <a href={`mailto:${supportEmail}`}>{supportEmail}</a>. Send privacy requests to <a href={`mailto:${privacyEmail}`}>{privacyEmail}</a>.</p>
-    <p>These addresses reach the same inbox. You may receive a reply from Gmail.</p>
-    <p>This site offers reflection and education. It cannot provide personal counselling, medical advice or an emergency response.</p>
-    <h2>Follow the stories</h2>
-    <p>Paste the feed link into your RSS reader to receive new entries without giving us your email.</p>
-    <CopyLink path="/feed.xml" label="Copy RSS feed link" />
+    <p>If you allow Google Analytics 4, Google receives device and network information to measure reading progress, sharing and visits from our campaigns. Analytics cookies last up to 30 days from your latest visit. We exclude search text, story titles, private answers and contact details.</p>
+    <p>Analytics stays off unless you opt in. Where available, you can change your choice at the bottom of the page. We remember your preference in this browser.</p>
+    <h2>Email and subscriptions</h2>
+    <p>When you email us, we receive your address and message. We only add you to the story list if you ask to join. You can reply to an update to unsubscribe. If you follow via RSS, your feed reader manages that subscription.</p>
+    <h2>Privacy requests</h2>
+    <p>Email <a href={"mailto:" + privacyEmail}>{privacyEmail}</a> to ask about your information or request a correction or deletion.</p>
   </main>;
 }
 
@@ -1778,7 +1796,8 @@ function SiteFooter({ onNavigate }: { onNavigate: Navigate }) {
       <nav aria-label="Footer navigation">
         <RouteLink navigate={onNavigate} to={{ screen: "stories" }}>Stories</RouteLink>
         <RouteLink navigate={onNavigate} to={{ screen: "journey" }}>Journeys</RouteLink>
-        <RouteLink navigate={onNavigate} to={{ screen: "privacy" }}>Privacy and contact</RouteLink>
+        <RouteLink navigate={onNavigate} to={{ screen: "about" }}>About</RouteLink>
+        <RouteLink navigate={onNavigate} to={{ screen: "privacy" }}>Privacy &amp; Analytics Policy</RouteLink>
       </nav>
       <div className="web-footer-note"><CopyLink path="/feed.xml" label="Copy RSS link" /></div>
     </div></footer>
