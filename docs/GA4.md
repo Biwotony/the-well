@@ -9,12 +9,12 @@
 
 ## Attribution
 
-Use all four tags together, for example `?utm_source=facebook&utm_medium=organic_social&utm_campaign=ohd_launch&utm_content=s01_a`. Use facebook with organic_social, whatsapp with messaging, and email with email. Creative codes run from s01_a through s04_b, with s04_pastor for outreach. Only these values are eligible for campaign fields. Attribution is based on the initial landing in this document. It describes the entry creative even when the reader moves on.
+Use all four tags together, for example `?utm_source=facebook&utm_medium=organic_social&utm_campaign=ohd_launch&utm_content=s01_a`. Use facebook with organic_social, whatsapp with messaging, and email with email. Creative codes run from s01_a through s04_b, with s01_wa to s04_wa for WhatsApp and s04_pastor for outreach. Only these values are eligible for campaign fields. Attribution is based on the initial landing in this document. It describes the entry creative even when the reader moves on.
 
 ## Reading the numbers
 
 - `page_view` uses generic home, stories, story, journey or practice labels. `story_start` signals a loaded story.
-- `story_quarter`, `story_half`, `story_three_quarters` and `story_end_visible` estimate reading depth by scroll position. A jump to the bottom can trigger milestones. `story_engaged` requires 30 focused, visible seconds after scrolling.
+- `story_quarter`, `story_half`, `scroll_75` and `story_end_visible` estimate reading depth by scroll position. A jump to the bottom can trigger milestones. `story_engaged` requires 30 focused, visible seconds after scrolling. Mark `read_3min` as a key event after verifying 180 focused seconds in a story. Use `scroll_75` for reaching 75% of the narrative. Neither event verifies comprehension.
 - Compare engaged readers per starter and end-visible readers per starter by campaign and creative. Use an ordered session funnel. Check `read_next` for clicks to related stories, `share` for native sharing, and `copy_story_link` and `copy_feed_link` for successful copies. None proves another person opened a link.
 - `practice_complete` signals a first completion. `guide_print` and `guide_feedback` measure intent. Do not count them as confirmed leads or sales.
 
