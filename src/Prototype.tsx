@@ -1,4 +1,4 @@
-import { configured, preference, setPreference, watchPreference, pauseAnalytics, track, visit } from "./lib/analytics";
+import { configured, readingSession, preference, setPreference, watchPreference, pauseAnalytics, track, visit } from "./lib/analytics";
 import { useLayoutEffect, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import "@fontsource/inter/latin-400.css";
@@ -710,12 +710,12 @@ function ReadingLine() {
     const story = el?.closest("main")?.querySelector(".web-reader-body");
     if (!el || !story) return;
     let frame = 0;
-    let milestone = 0;
-    let seconds = 0;
+    const session = readingSession();
     let scrollSeen = false;
-    const marks = ["story_quarter", "story_half", "story_three_quarters", "story_end_visible"] as const;
     const engagement = window.setInterval(() => {
-      if (document.visibilityState === "visible" && document.hasFocus() && scrollSeen && preference() === "allow" && ++seconds === 30) track("story_engaged");
+      const rect = story.getBoundingClientRect();
+      session.second(scrollSeen && document.visibilityState === "visible" && document.hasFocus()
+        && rect.top < window.innerHeight && rect.bottom > 0);
     }, 1000);
     const update = () => {
       frame = 0;
@@ -724,15 +724,13 @@ function ReadingLine() {
       const end = story.querySelector(".reflection-heading, .web-reader-checkin");
       const height = end ? end.getBoundingClientRect().top - rect.top : rect.height;
       const progress = (window.innerHeight * .8 - rect.top) / Math.max(1, height);
-      if (scrollSeen && preference() === "allow") {
-        while (milestone < marks.length && progress >= (milestone + 1) / 4) track(marks[milestone++]);
-      }
+      if (scrollSeen) session.progress(progress);
       el.style.transform = `scaleX(${Math.min(1, Math.max(0, depth))})`;
     };
     const tick = () => { if (!frame) frame = requestAnimationFrame(update); };
     const resize = new ResizeObserver(tick);
     resize.observe(story);
-    const onScroll = () => { scrollSeen = true; tick(); };
+    const onScroll = () => { scrollSeen = preference() === "allow"; tick(); };
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", tick);
     update();

@@ -3,7 +3,7 @@ const id = import.meta.env.VITE_GA4_MEASUREMENT_ID?.trim() || "";
 const key = "ohd.analytics.v1";
 type Choice = "allow" | "decline";
 type Page = "home" | "stories" | "story" | "journey" | "practice";
-type Metric = "page_view" | "story_start" | "story_quarter" | "story_half" | "story_three_quarters" | "story_end_visible" | "story_engaged" | "read_next" | "share" | "copy_story_link" | "copy_feed_link" | "practice_complete" | "guide_print" | "guide_feedback";
+type Metric = "page_view" | "story_start" | "story_quarter" | "story_half" | "scroll_75" | "read_3min" | "story_end_visible" | "story_engaged" | "read_next" | "share" | "copy_story_link" | "copy_feed_link" | "practice_complete" | "guide_print" | "guide_feedback";
 type GAWindow = Window & { dataLayer?: IArguments[]; [k: `ga-disable-${string}`]: boolean };
 const host = window as unknown as GAWindow;
 const disabled = `ga-disable-${id}` as const;
@@ -30,8 +30,10 @@ function landing() {
   const source = q.get("utm_source") || "";
   const medium = q.get("utm_medium") || "";
   const creative = q.get("utm_content") || "";
-  if (q.get("utm_campaign") !== "ohd_launch" || !["facebook","whatsapp","email"].includes(source)
-      || !["organic_social","messaging","email"].includes(medium) || !/^(?:s0[1-4]_[ab]|s04_pastor)$/.test(creative)) return {};
+  const valid = (source === "facebook" && medium === "organic_social" && /^s0[1-4]_[ab]$/.test(creative))
+    || (source === "whatsapp" && medium === "messaging" && /^s0[1-4]_(?:a|b|wa)$/.test(creative))
+    || (source === "email" && medium === "email" && /^(?:s0[1-4]_[ab]|s04_pastor)$/.test(creative));
+  if (q.get("utm_campaign") !== "ohd_launch" || !valid) return {};
   return { campaign_source: source, campaign_medium: medium, campaign_name: "ohd_launch", campaign_content: creative, creative_code: creative };
 }
 const attribution = landing();
@@ -105,4 +107,23 @@ export function visit(page: string | null, routeKey: string) {
   enable(current);
   track("page_view");
   if (page === "story") track("story_start");
+}
+
+// One counter per mounted episode. Pausing never adds background time.
+export function readingSession() {
+  let seconds = 0;
+  let milestone = 0;
+  const marks = ["story_quarter", "story_half", "scroll_75", "story_end_visible"] as const;
+  return {
+    second(active: boolean) {
+      if (!active || current !== "story" || choice !== "allow" || seconds >= 180) return;
+      seconds++;
+      if (seconds === 30) track("story_engaged");
+      if (seconds === 180) track("read_3min");
+    },
+    progress(depth: number) {
+      if (current !== "story" || choice !== "allow") return;
+      while (milestone < marks.length && depth >= (milestone + 1) / 4) track(marks[milestone++]);
+    },
+  };
 }
