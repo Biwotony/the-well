@@ -219,7 +219,9 @@ export function createSupabasePublicContentRepository(client: SupabaseClient): P
     },
 
     async loadEpisodes(seriesId) {
-      const result = await client.rpc("reader_episodes", { story_id: seriesId }).limit(50);
+      const result = await client.rpc("reader_episodes", { story_id: seriesId })
+        .lte("published_at", now())
+        .limit(50);
 
       return requireData(result.data as StoryEpisodeRow[] | null, result.error).map((row) => ({
         id: row.id,
