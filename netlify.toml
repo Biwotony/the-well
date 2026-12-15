@@ -1,0 +1,16 @@
+[build]
+  command = "pnpm check:runtime && pnpm build && pnpm test:sites"
+  publish = "dist/client"
+
+[build.environment]
+  NODE_VERSION = "24"
+  # Public browser credentials for reading the catalog on the Netlify hostname.
+  VITE_SUPABASE_URL = "https://najwlozwzcvlbwkbrmxt.supabase.co"
+  VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_IZ4tW1EfDpRN2-0UPdebUg_wlEeNXWr"
+
+# Static files and pre-rendered metadata take precedence over the SPA fallback.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+  force = false
