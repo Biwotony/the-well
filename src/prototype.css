@@ -3168,3 +3168,17 @@ body:has(.web-app) {
 .reader-about .about-note { border-top: 1px solid currentColor; margin-top: 2.5rem; padding: 1.3rem 0; line-height: 1.65; color: #53564a; }
 .reader-about .about-note p { margin: .4rem 0 0; }
 .web-app .reader-info p a { font-size: inherit; text-decoration: underline; text-underline-offset: .2em; }
+
+.web-app .story-teaser p { font: inherit; font-size: clamp(1.05rem,1.45vw,1.2rem); line-height: 1.83; margin: 0 0 1.45em; }
+.story-teaser p:last-child { mask-image: linear-gradient(black 55%, transparent); }
+.reader-gate { background: #f7f1e7; color: #302d28; padding: clamp(20px,5vw,46px); border-radius: 14px; margin: 0 auto 3rem; overflow-wrap: anywhere; }
+.reader-gate h2 { font: 400 clamp(29px,4vw,41px)/1.1 "DM Serif Display",serif; margin: 0; }
+.reader-gate p, .reader-gate label { font-size: 17px; line-height: 1.55; }
+.reader-gate form { display: grid; gap: 16px; margin: 22px 0; }
+.reader-gate label:not(.weekly-choice) input { display: block; width: 100%; padding: 14px; margin-top: 6px; background: white; color: #302d28; font: inherit; border: 1px solid #827565; border-radius: 8px; }
+.reader-gate .weekly-choice { display: flex; align-items: flex-start; gap: 10px; font-size: 16px; }
+.reader-gate .weekly-choice input { width: 20px; height: 20px; flex: none; accent-color: #88482d; }
+.reader-gate a { text-decoration: underline; }
+.reader-gate button:disabled { opacity: .65; }
+.reader-gate small { font-size: 14px; }
+.reader-gate [role=alert] { color: #922b19; }

@@ -51,3 +51,15 @@ test("each published story has its own local cover and responsive variant", asyn
     assert.ok((await readFile(new URL("../public" + small, import.meta.url))).length > 0);
   }
 });
+
+test("story previews use the restricted reader endpoint and never fall back to direct reads", async () => {
+  const repository = await readFile(repositoryUrl, "utf8");
+  assert.match(repository, /rpc\("reader_episodes"/);
+  assert.doesNotMatch(repository, /from\("story_episodes"\)/);
+  const gate = await readFile(new URL("../src/ReaderGate.tsx", import.meta.url), "utf8");
+  assert.match(gate, /shouldCreateUser: true/);
+  assert.match(gate, /verifyOtp/);
+  assert.match(gate, /autoComplete="one-time-code"/);
+  assert.match(gate, /if \(weekly\)/);
+  assert.doesNotMatch(gate, /localStorage|gtag|console\./);
+});
