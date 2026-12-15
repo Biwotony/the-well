@@ -32,6 +32,7 @@ export type PublicStoryEpisode = {
   title: string;
   excerpt: string;
   body: string;
+  locked?: boolean;
   readingMinutes: number;
   publishedAt: string;
 };
@@ -90,6 +91,7 @@ type StorySeriesRow = {
 };
 
 type StoryEpisodeRow = {
+  locked: boolean;
   id: string;
   series_id: string;
   episode_number: number;
@@ -217,14 +219,7 @@ export function createSupabasePublicContentRepository(client: SupabaseClient): P
     },
 
     async loadEpisodes(seriesId) {
-      const result = await client
-        .from("story_episodes")
-        .select("id,series_id,episode_number,title,excerpt,body,reading_minutes,published_at")
-        .eq("series_id", seriesId)
-        .eq("status", "published")
-        .lte("published_at", now())
-        .order("episode_number", { ascending: true })
-        .limit(50);
+      const result = await client.rpc("reader_episodes", { story_id: seriesId }).limit(50);
 
       return requireData(result.data as StoryEpisodeRow[] | null, result.error).map((row) => ({
         id: row.id,
@@ -233,6 +228,7 @@ export function createSupabasePublicContentRepository(client: SupabaseClient): P
         title: row.title,
         excerpt: row.excerpt,
         body: row.body,
+        locked: row.locked,
         readingMinutes: row.reading_minutes,
         publishedAt: row.published_at,
       }));

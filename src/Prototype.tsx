@@ -1,3 +1,4 @@
+import { ReaderGate } from "./ReaderGate";
 import { configured, readingSession, preference, setPreference, watchPreference, pauseAnalytics, track, visit } from "./lib/analytics";
 import { useLayoutEffect, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -229,6 +230,7 @@ export default function Prototype({ mode = "device" }: { mode?: PrototypeMode })
   if (mode === "website") {
     return (
       <ResponsiveWebsite
+        key={editorialAuth.status === "authorized" || editorialAuth.status === "unauthorized" ? editorialAuth.userId : "guest"}
         approvalBusy={approvalBusy}
         approvalOpen={approvalOpen}
         authBusy={authBusy}
@@ -948,7 +950,7 @@ function ResponsiveWebsite({
   const allowChoice = !demoMode && configured() && !["studio", "submission", "missing"].includes(screen);
   useEffect(() => watchPreference(() => setConsent(preference())), []);
   useLayoutEffect(() => {
-    const ready = screen === "home" || screen === "stories" || (route.screen === "journey" && (!route.journeySlug || selectedJourney)) || selectedEpisode || selectedChallenge;
+    const ready = screen === "home" || screen === "stories" || (route.screen === "journey" && (!route.journeySlug || selectedJourney)) || (selectedEpisode && !selectedEpisode.locked) || selectedChallenge;
     visit(allowChoice && ready ? screen : null, websiteRoutePath(route));
   }, [allowChoice, consent, route, screen, selectedEpisode, selectedJourney, selectedChallenge]);
 
@@ -1368,7 +1370,7 @@ function WebsiteStoryReader({ currentEpisodeNumber, episodes, loading, onNavigat
 
   return (
     <main className="web-reader" data-testid="story-reader">
-      <ReadingLine />
+      {!episode.locked && <ReadingLine />}
       <div className="web-container web-reader-topbar"><button className="web-back-button" onClick={() => onNavigate({ screen: "stories" })} aria-label="Back to Stories"><ArrowLeftIcon /> Back to Stories</button><CopyLink path={websiteRoutePath(storyPath(series, episode.episodeNumber))} label="Copy story link" /></div>
       <article>
         <header className="web-reader-header web-container">
@@ -1383,6 +1385,10 @@ function WebsiteStoryReader({ currentEpisodeNumber, episodes, loading, onNavigat
               {episodes.map((item) => <li key={item.id}><button aria-current={item.id === episode.id ? "page" : undefined} onClick={() => onNavigate({ screen: "story", seriesSlug: series.slug, episodeNumber: item.episodeNumber })}><span>Part {item.episodeNumber}</span>{item.title}</button></li>)}
             </ol>
           </details>
+          {episode.locked ? <>
+            <div className="story-teaser"><StoryText body={episode.body} /></div>
+            <ReaderGate key={episode.id} slug={series.slug} />
+          </> : <>
           <StoryText body={episode.body} />
           <ShareStory key={episode.id} path={websiteRoutePath(storyPath(series, episode.episodeNumber))} title={series.title} />
           <div className="reader-reflection web-reader-checkin"><p className="kicker moss">A private pause</p><h2>What would help you receive this story with care?</h2><p>Your choice stays only in this browser session and is never sent to the database.</p><div className="web-reflection-options">{["I want to sit with this", "I want to talk with someone", "I am ready to keep reading"].map((option) => <button className={reflection === option ? "selected" : ""} key={option} onClick={() => setReflection(option)} aria-pressed={reflection === option}>{option}</button>)}</div>{reflection ? <p className="web-reflection-response" role="status">Your pause is noted for this session. Move at the pace that feels safe.</p> : null}</div>
@@ -1397,6 +1403,7 @@ function WebsiteStoryReader({ currentEpisodeNumber, episodes, loading, onNavigat
             {previous ? <button className="secondary-button" onClick={() => onNavigate({ screen: "story", seriesSlug: series.slug, episodeNumber: previous.episodeNumber })}><ArrowLeftIcon /> Part {previous.episodeNumber}</button> : <span />}
             {next ? <button className="primary-button clay" onClick={() => onNavigate({ screen: "story", seriesSlug: series.slug, episodeNumber: next.episodeNumber })}>Continue to Part {next.episodeNumber} <ArrowRightIcon /></button> : <button className="primary-button clay" onClick={() => onNavigate({ screen: "stories" })}>Explore another story <ArrowRightIcon /></button>}
           </nav>
+          </>}
         </div>
       </article>
     </main>
@@ -1749,13 +1756,13 @@ function ReaderPrivacy() {
   return <main className="web-page web-container reader-info">
     <div className="web-page-intro"><p className="kicker">Our Honest Days</p><h1>Privacy &amp; Analytics Policy</h1></div>
     <h2>Reading and privacy</h2>
-    <p>You can read without an account. Search text stays on this page. Reflection choices clear when you leave a story and practice progress resets when you reload. We don’t save private answers to a database or sell your data.</p>
+    <p>You can preview stories without an account. To unlock a full story when prompted, enter the code we send to your email. We save your address, confirmation status, the story you joined from and your weekly email preference. Signing in doesn’t subscribe you. Search text stays on this page. Reflection choices clear when you leave a story and practice progress resets when you reload. We don’t save private answers to a database or sell your data.</p>
     <p>Our website host and Supabase receive technical requests to deliver pages and stories. These may include your IP address and the requested page. If you sign in, Supabase manages your email address and session.</p>
     <h2>Optional analytics</h2>
     <p>If you allow Google Analytics 4, Google receives device and network information to measure reading progress, sharing and visits from our campaigns. Analytics cookies last up to 30 days from your latest visit. We exclude search text, story titles, private answers and contact details.</p>
     <p>Analytics stays off unless you opt in. Where available, you can change your choice at the bottom of the page. We remember your preference in this browser.</p>
     <h2>Email and subscriptions</h2>
-    <p>When you email us, we receive your address and message. We only add you to the story list if you ask to join. You can reply to an update to unsubscribe. If you follow via RSS, your feed reader manages that subscription.</p>
+    <p>When you email us, we receive your address and message. We only add you to the story list if you ask to join. You can reply to an update or write to hello@ourhonestdays.com to unsubscribe. If you follow via RSS, your feed reader manages that subscription.</p>
     <h2>Privacy requests</h2>
     <p>Email <a href={"mailto:" + privacyEmail}>{privacyEmail}</a> to ask about your information or request a correction or deletion.</p>
   </main>;
