@@ -3163,3 +3163,8 @@ body:has(.web-app) {
 .analytics-choice p { max-width: 70ch; line-height: 1.5; margin: 0 0 12px; }
 .analytics-choice > div { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
 .analytics-choice button[aria-pressed="true"] { text-decoration: underline; text-underline-offset: .25em; }
+
+.web-app .reader-about > p:first-of-type { font: 400 clamp(1.45rem, 3vw, 1.9rem)/1.45 "DM Serif Display", serif; }
+.reader-about .about-note { border-top: 1px solid currentColor; margin-top: 2.5rem; padding: 1.3rem 0; line-height: 1.65; color: #53564a; }
+.reader-about .about-note p { margin: .4rem 0 0; }
+.web-app .reader-info p a { font-size: inherit; text-decoration: underline; text-underline-offset: .2em; }

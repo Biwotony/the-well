@@ -38,3 +38,16 @@ test("story reflection is explicitly session-only", async () => {
   assert.match(source, /stays only in this browser session/);
   assert.match(source, /never sent to the database/);
 });
+
+test("each published story has its own local cover and responsive variant", async () => {
+  const entries = JSON.parse(await readFile(new URL("../content/public-reading-index.json", import.meta.url), "utf8"));
+  const photos = new Map();
+  for (const { slug, image } of entries) {
+    const bytes = await readFile(new URL("../public" + image, import.meta.url));
+    const key = bytes.toString("base64");
+    assert.ok(!photos.has(key) || photos.get(key) === slug, "Duplicate cover for " + slug);
+    photos.set(key, slug);
+    const small = image.replace(/(\.[a-z]+)$/, image.endsWith("stay.webp") ? "-768$1" : "-640$1");
+    assert.ok((await readFile(new URL("../public" + small, import.meta.url))).length > 0);
+  }
+});
