@@ -1907,7 +1907,7 @@ function ReaderAbout({ onNavigate }: { onNavigate: Navigate }) {
     <h2>Stay in touch</h2>
     <p><a href={"mailto:" + editorialEmail + "?subject=Join%20the%20free%20story%20list&body=Please%20add%20me%20to%20the%20free%20Our%20Honest%20Days%20email%20list%20for%20new%20stories."}>Join our free email list</a> to hear when we publish a new story. Send the prepared email to request a place on the list. You can also <a href="/feed.xml">follow via RSS</a>.</p>
     <p>For corrections, church enquiries or a note about a story, write to <a href={"mailto:" + editorialEmail}>{editorialEmail}</a>. For corrections, please include the page link and leave out private details about yourself or others.</p>
-    <aside className="about-note"><strong>An editorial note</strong><p>We sometimes use AI to help develop a piece. The artwork illustrates the stories. It doesn’t depict the people who write to us.</p></aside>
+
   </main>;
 }
 
