@@ -27,14 +27,15 @@ test("fixtures require a labeled localhost-only demo request", async () => {
     readFile(prototypeUrl, "utf8"),
   ]);
   assert.match(fixtures, /demoPublicContentRepository/);
-  assert.match(prototype, /hostname === "localhost"/);
-  assert.match(prototype, /hostname === "127\.0\.0\.1"/);
+  const navigation = await readFile(new URL("../src/website/navigation.tsx", import.meta.url), "utf8");
+  assert.match(navigation, /hostname === "localhost"/);
+  assert.match(navigation, /hostname === "127\.0\.0\.1"/);
   assert.match(prototype, /Local demonstration content/);
   assert.match(prototype, /Nothing on this page is published production data/);
 });
 
 test("story reflection is explicitly session-only", async () => {
-  const source = await readFile(prototypeUrl, "utf8");
+  const source = await readFile(new URL("../src/website/StoryReader.tsx", import.meta.url), "utf8");
   assert.match(source, /stays only in this browser session/);
   assert.match(source, /never sent to the database/);
 });

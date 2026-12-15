@@ -1,0 +1,434 @@
+.web-hero {
+  padding-top: 72px;
+  border-bottom: 1px solid var(--well-line);
+}
+
+.web-hero-grid {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 0.9fr) minmax(500px, 1.1fr);
+  gap: clamp(56px, 7vw, 112px);
+}
+
+.web-hero-copy {
+  padding-block: 40px;
+}
+
+.web-hero-copy blockquote {
+  max-width: 720px;
+  margin: 14px 0 28px;
+  font-family: "DM Serif Display", serif;
+  font-size: clamp(52px, 5.4vw, 82px);
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+}
+
+.web-hero-intro {
+  max-width: 620px;
+  margin: 0 0 32px;
+  font-size: 18px !important;
+}
+
+.web-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+}
+
+.web-app .primary-button,
+.web-app .secondary-button {
+  min-height: 54px;
+  padding-inline: 22px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+.web-text-button {
+  display: inline-flex;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  color: var(--well-ink);
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-color: rgba(173, 62, 40, 0.35);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.web-featured-story {
+  min-width: 0;
+  border: 1px solid var(--well-line);
+  background: var(--well-paper);
+  box-shadow: 18px 18px 0 rgba(173, 62, 40, 0.09);
+}
+
+.web-featured-image-wrap {
+  position: relative;
+}
+
+.web-featured-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 11;
+  object-fit: cover;
+  object-position: center 42%;
+}
+
+.web-image-note {
+  position: absolute;
+  right: 22px;
+  bottom: 22px;
+  width: min(270px, calc(100% - 44px));
+  padding: 13px 16px;
+  background: var(--well-paper);
+  color: var(--well-ink);
+  font-family: "DM Serif Display", serif;
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.web-featured-caption {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 26px 30px 30px;
+}
+
+.web-featured-caption h1 {
+  font-family: "DM Serif Display", serif;
+  font-size: clamp(34px, 3.2vw, 50px);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.web-featured-caption > p {
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-style: italic;
+}
+
+.web-featured-mobile-action {
+  display: none;
+}
+
+.web-rooms-section {
+  background: var(--well-paper);
+}
+
+.web-section-heading {
+  display: grid;
+  margin-bottom: 52px;
+  align-items: end;
+  grid-template-columns: minmax(0, 1.45fr) minmax(280px, 0.55fr);
+  gap: 56px;
+}
+
+.web-section-heading.compact {
+  grid-template-columns: 1fr auto;
+}
+
+.web-section-heading h2,
+.web-path-copy h2,
+.web-invitation h2 {
+  margin: 0;
+  font-family: "DM Serif Display", serif;
+  font-size: clamp(40px, 4.6vw, 68px);
+  font-weight: 400;
+  line-height: 1.03;
+  letter-spacing: -0.035em;
+}
+
+.web-rooms-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--well-line);
+  border-left: 1px solid var(--well-line);
+}
+
+.web-room-card {
+  min-height: 320px;
+  padding: 28px;
+  border-right: 1px solid var(--well-line);
+  border-bottom: 1px solid var(--well-line);
+}
+
+.web-room-card > span {
+  display: block;
+  margin-bottom: 92px;
+  color: var(--well-muted);
+  font-family: "DM Serif Display", serif;
+  font-size: 16px;
+}
+
+.web-room-card h3 {
+  margin: 0 0 14px;
+  font-family: "DM Serif Display", serif;
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1.05;
+}
+
+.web-room-card p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.web-room-card.clay { border-top: 5px solid var(--well-clay); }
+.web-room-card.marigold { border-top: 5px solid var(--well-marigold); }
+.web-room-card.mineral { border-top: 5px solid var(--well-mineral); }
+.web-room-card.moss { border-top: 5px solid var(--well-moss); }
+
+.web-path-section {
+  background: #e7ede4;
+}
+
+.web-path-grid {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 0.95fr) minmax(420px, 1.05fr);
+  gap: clamp(56px, 8vw, 132px);
+}
+
+.web-path-copy > p:not(.kicker) {
+  max-width: 570px;
+  margin-block: 22px 30px;
+  color: #62574f;
+}
+
+.mineral-button {
+  border-color: var(--well-mineral) !important;
+  background: var(--well-mineral) !important;
+  color: #fff !important;
+}
+
+.web-path-card {
+  padding: clamp(32px, 5vw, 64px);
+  border: 1px solid rgba(71, 115, 122, 0.26);
+  background: var(--well-paper);
+  box-shadow: 16px 16px 0 rgba(71, 115, 122, 0.12);
+}
+
+.web-path-topline,
+.web-progress-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.web-path-topline span {
+  font-weight: 800;
+}
+
+.web-path-topline strong {
+  color: var(--well-moss);
+  font-size: 12px;
+}
+
+.web-path-question {
+  margin: 42px 0 !important;
+  color: var(--well-ink) !important;
+  font-family: "DM Serif Display", serif;
+  font-size: clamp(30px, 3.5vw, 48px) !important;
+  line-height: 1.12 !important;
+}
+
+.web-path-question em {
+  color: var(--well-clay);
+}
+
+.web-progress-copy {
+  margin-bottom: 10px;
+  color: var(--well-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.web-path-card .web-text-button {
+  margin-top: 26px;
+}
+
+.web-stories-section {
+  background: var(--well-cream);
+}
+
+.web-story-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 26px;
+}
+
+.web-story-card,
+.web-library-card {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.web-story-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  transition: transform 220ms ease;
+}
+
+.web-story-card:hover img {
+  transform: scale(1.015);
+}
+
+.web-story-card-copy {
+  display: flex;
+  padding: 22px 4px 0;
+  flex-direction: column;
+}
+
+.web-story-card-copy small,
+.web-library-card small {
+  color: var(--well-clay);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.web-story-card-copy strong {
+  margin-block: 7px 9px;
+  font-family: "DM Serif Display", serif;
+  font-size: 30px;
+  font-weight: 400;
+}
+
+.web-story-card-copy em,
+.web-library-card em {
+  color: var(--well-muted);
+  font-size: 13px;
+  font-style: normal;
+}
+
+.web-invitation-section {
+  padding-block: 84px;
+  background: var(--well-ink);
+}
+
+.web-invitation {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.7fr);
+  gap: 72px;
+}
+
+.web-invitation h2 {
+  color: var(--well-paper);
+}
+
+.web-invitation .kicker.marigold {
+  color: #e5bd75;
+}
+
+.web-invitation > div:nth-child(2) > p {
+  margin: 0 0 24px;
+  color: rgba(255, 250, 242, 0.72);
+}
+
+.web-invitation .secondary-button {
+  border-color: rgba(255, 250, 242, 0.45);
+  background: transparent;
+  color: var(--well-paper);
+}
+
+.web-invitation-signin {
+  display: none;
+}
+
+.web-page {
+  min-height: calc(100dvh - 280px);
+  padding-block: 90px 120px;
+}
+
+.web-page-intro {
+  max-width: 880px;
+  margin-bottom: 64px;
+}
+
+.web-page-intro h1,
+.web-practice-card h1,
+.web-submission-success h1 {
+  margin: 0 0 20px;
+  font-family: "DM Serif Display", serif;
+  font-size: clamp(48px, 6vw, 82px);
+  font-weight: 400;
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+}
+
+.web-page-intro > p:last-child {
+  max-width: 650px;
+  font-size: 18px;
+}
+
+.web-library-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 48px 30px;
+}
+
+.web-library-card {
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  border: 1px solid var(--well-line);
+  background: var(--well-paper);
+}
+
+.web-library-card.featured {
+  grid-column: 1 / -1;
+  grid-template-columns: 1.3fr 0.7fr;
+}
+
+.web-library-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 300px;
+  object-fit: cover;
+}
+
+.web-library-card > span {
+  display: flex;
+  padding: 42px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.web-library-card strong {
+  margin-block: 14px;
+  font-family: "DM Serif Display", serif;
+  font-size: 38px;
+  font-weight: 400;
+  line-height: 1.05;
+}
+
+.web-library-card b {
+  display: inline-flex;
+  margin-top: 26px;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.web-page-action {
+  margin-top: 56px;
+}
