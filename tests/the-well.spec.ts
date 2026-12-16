@@ -36,7 +36,7 @@ test("mobile navigation opens without horizontal overflow", async ({ page }) => 
   expect(layout.scrollWidth).toBe(layout.clientWidth);
 });
 
-for (const width of [375, 430, 768, 1024, 1280, 1440, 1920]) {
+for (const width of [320, 360, 390, 768, 1024, 1440, 2560]) {
   test(`homepage has no horizontal overflow at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
@@ -119,7 +119,7 @@ test("series overview lists published episodes and opens the selected part", asy
   await expect(page.getByRole("heading", { name: "Making room for the answer" })).toBeVisible();
 });
 
-for (const width of [375, 430, 768, 1024, 1280, 1440, 1920]) {
+for (const width of [320, 360, 390, 768, 1024, 1440, 2560]) {
   test(`demo public flows reflow at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     for (const path of ["/", "/stories", "/stories/learning-to-stay/episodes/1", "/journeys/a-more-generous-listening", "/challenges/listen-before-answering"]) {
