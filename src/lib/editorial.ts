@@ -104,6 +104,7 @@ export type EditorialWorkspace = {
   audit: EditorialAuditItem[];
   agentRuns: EditorialAgentRun[];
   contentFactoryEnabled: boolean;
+  enabledAgents: string[];
 };
 
 type SeriesInput = Pick<EditorialSeries, "slug" | "title" | "summary" | "featuredQuote" | "coverUrl" | "sensitiveTopics">;
@@ -125,17 +126,20 @@ function mutationError(message: string, error: { code?: string } | null) {
 
 function contentFactoryErrorMessage(code: string) {
   const messages: Record<string, string> = {
-    agent_disabled: "Content Factory is currently disabled by the owner.",
+    agent_disabled: "This agent is currently disabled by the owner.",
     global_agent_budget_disabled: "The shared agent budget is currently disabled.",
-    agent_daily_budget_exhausted: "Content Factory has reached its daily spending limit.",
+    agent_daily_budget_exhausted: "This agent has reached its daily spending limit.",
     global_daily_budget_exhausted: "The shared daily agent budget has been reached.",
-    agent_run_already_active: "Content Factory is already creating another private draft.",
+    agent_run_already_active: "This agent is already running.",
     pricing_not_configured: "The approved model pricing is not configured.",
+    no_saved_response: "There is no saved response for this run.",
+    gateway_response_invalid_json: "Invalid JSON. Inspect the saved response in Recent agent runs.",
+    gateway_response_truncated: "The provider stopped at its length limit. Inspect the partial text in Recent agent runs.",
     gateway_401: "The AI gateway credential was rejected.",
     gateway_403: "The approved AI model is not available to this gateway credential.",
     gateway_429: "The AI provider is temporarily rate-limiting requests.",
   };
-  return messages[code] ?? `Content Factory did not run: ${code.replaceAll("_", " ")}.`;
+  return messages[code] ?? `Agent request failed: ${code.replaceAll("_", " ")}.`;
 }
 
 async function readFunctionError(error: unknown) {
@@ -149,7 +153,7 @@ async function readFunctionError(error: unknown) {
       // Fall through to the bounded generic message below.
     }
   }
-  return "The Content Factory request could not be completed. Check the agent status and try again.";
+  return "The request could not be confirmed. Check recent runs before generating again.";
 }
 
 export async function loadEditorialQueue(): Promise<EditorialQueueItem[]> {
@@ -184,7 +188,7 @@ export async function loadEditorialWorkspace(): Promise<EditorialWorkspace> {
     supabase.from("challenges").select("id,slug,title,prompt,scripture_reference,estimated_minutes,level_required,points_reward,status,origin,updated_at").order("updated_at", { ascending: false }),
     supabase.from("editorial_audit").select("id,entity_table,entity_id,action,old_status,new_status,created_at").order("created_at", { ascending: false }).limit(30),
     supabase.from("agent_runs").select("id,agent,status,model,actual_cost_usd,input_tokens,output_tokens,knowledge_citations,error_message,created_at").order("created_at", { ascending: false }).limit(20),
-    supabase.from("agent_budgets").select("enabled").eq("agent", "content_factory").maybeSingle(),
+    supabase.from("agent_budgets").select("agent,enabled"),
   ]);
 
   const failed = [series, episodes, journeys, steps, challenges, audit, agentRuns].find((result) => result.error);
@@ -198,7 +202,8 @@ export async function loadEditorialWorkspace(): Promise<EditorialWorkspace> {
     challenges: (challenges.data ?? []).map((row) => ({ id: row.id, slug: row.slug, title: row.title, prompt: row.prompt, scriptureReference: row.scripture_reference, estimatedMinutes: row.estimated_minutes, levelRequired: row.level_required, pointsReward: row.points_reward, status: row.status as ContentStatus, origin: row.origin, updatedAt: row.updated_at })),
     audit: (audit.data ?? []).map((row) => ({ id: row.id, entityTable: row.entity_table as EditorialEntity, entityId: row.entity_id, action: row.action, oldStatus: row.old_status as ContentStatus | null, newStatus: row.new_status as ContentStatus | null, createdAt: row.created_at })),
     agentRuns: (agentRuns.data ?? []).map((row) => ({ id: row.id, agent: row.agent, status: row.status, model: row.model, actualCostUsd: row.actual_cost_usd === null ? null : Number(row.actual_cost_usd), inputTokens: row.input_tokens, outputTokens: row.output_tokens, knowledgeCitations: Array.isArray(row.knowledge_citations) ? row.knowledge_citations : [], errorMessage: row.error_message, createdAt: row.created_at })),
-    contentFactoryEnabled: Boolean(contentFactoryBudget.data?.enabled),
+    contentFactoryEnabled: Boolean(contentFactoryBudget.data?.some(row => row.agent === "content_factory" && row.enabled)),
+    enabledAgents: (contentFactoryBudget.data ?? []).filter(row => row.enabled).map(row => row.agent),
   };
 }
 
@@ -308,4 +313,40 @@ export async function transitionEditorialItem(entity: EditorialEntity, itemId: s
 
 export async function publishEditorialItem(itemId: string) {
   return transitionEditorialItem("story_series", itemId, "in_review", "published");
+}
+
+export type SavedResponse = {
+  raw_text: string;
+  parse_state: string;
+  parse_error: string | null;
+  finish_reason: string | null;
+};
+
+export async function inspectAgentRun(id: string, action: "read" | "reparse") {
+  const client = await clientOrThrow();
+  const { data, error } = await client.functions.invoke("agent-runner", { body: { action, run_id: id } });
+  if (error) throw new Error(await readFunctionError(error));
+  return data;
+}
+
+export async function runManualAgent(agent: EditorialAgentRun["agent"], brief: string, facts: string) {
+  if (agent === "content_factory") return requestContentFactoryDraft(brief);
+  const input: Record<string, unknown> = agent === "story_intelligence"
+    ? { brief: brief.trim(), knowledge_query: brief.trim() }
+    : { objective: brief.trim() };
+  if (agent === "chief_operator" || agent === "growth_retention") {
+    let verified;
+    try { verified = JSON.parse(facts); } catch { throw new Error("Enter verified facts as a JSON object."); }
+    if (!verified || typeof verified !== "object" || Array.isArray(verified) || !Object.keys(verified).length) {
+      throw new Error("Provide verified aggregate facts before running.");
+    }
+    input[agent === "chief_operator" ? "system_snapshot" : "verified_metrics"] = verified;
+  }
+  const client = await clientOrThrow();
+  const key = crypto.randomUUID();
+  const { data, error } = await client.functions.invoke("agent-runner", {
+    headers: { "Idempotency-Key": key }, body: { agent, input, idempotency_key: key },
+  });
+  if (error) throw new Error(await readFunctionError(error));
+  return data;
 }

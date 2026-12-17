@@ -9,7 +9,7 @@ import {
   validateAgentOutput,
   type AgentType,
 } from '../_shared/agent-contracts.ts'
-import { parseGatewayJson } from '../_shared/gateway-json.ts'
+import { parseCompletion } from '../_shared/gateway-json.ts'
 
 import { routeFor, tokenCost } from '../_shared/agent-models.ts'
 
@@ -62,8 +62,54 @@ Deno.serve(async (request) => {
   const rawBody = await request.text()
   if (new TextEncoder().encode(rawBody).byteLength > maxRequestBytes) return json({ error: 'request_too_large' }, 413, cors)
 
-  let payload: { agent?: AgentType; input?: Record<string, unknown>; scheduled?: boolean; idempotency_key?: string }
+  let payload: { action?: string; run_id?: string; agent?: AgentType; input?: Record<string, unknown>; scheduled?: boolean; idempotency_key?: string }
   try { payload = JSON.parse(rawBody) } catch { return json({ error: 'invalid_json' }, 400, cors) }
+
+  const responseIO = async (id: string, action: string, data: Record<string, unknown> = {}) => {
+    const result = await admin.rpc('agent_response_io', { p_run: id, p_action: action, p_data: data })
+    if (result.error) throw new SafeAgentError('response_storage_failed')
+    return result.data
+  }
+
+  async function checkedOutput(id: string, agent: AgentType, raw: string, reason: string | null) {
+    let output: Record<string, unknown>
+    try { output = parseCompletion(raw, reason) } catch (cause) {
+      const detail = cause instanceof Error ? cause.message : 'invalid_json'
+      await responseIO(id, 'error', { error: detail })
+      throw new SafeAgentError(['gateway_response_truncated','gateway_response_incomplete'].includes(detail)
+        ? detail : 'gateway_response_invalid_json')
+    }
+    const errors = validateAgentOutput(agent, output)
+    if (errors.length) {
+      await responseIO(id, 'error', { error: errors.join('; ') })
+      throw new SafeAgentError('gateway_response_schema_invalid', errors)
+    }
+    return output
+  }
+
+  // Never accept raw text from clients. Recovery cannot reach billing or inference.
+  if (!payload || typeof payload !== 'object') return json({ error: 'invalid_json' }, 400, cors)
+  if ('action' in payload) {
+    const id = payload.run_id
+    if (!id || !/^[0-9a-f-]{36}$/i.test(id) || !['read','reparse'].includes(payload.action ?? '')) {
+      return json({ error: 'invalid_recovery_request' }, 400, cors)
+    }
+    try {
+      const row = await responseIO(id, 'read')
+      if (!row) return json({ error: 'no_saved_response' }, 404, cors)
+      if (payload.action === 'read') return json(row, 200, cors)
+      if (row.status !== 'failed' || !allowedAgents.has(row.agent)) return json({ error: 'not_recoverable' }, 409, cors)
+      const output = await checkedOutput(id, row.agent, row.raw_text, row.finish_reason)
+      const draft = row.agent === 'content_factory' ? contentFactoryDraft(output) : null
+      const result = await responseIO(id, 'recover', {
+        output: { ...output, knowledge_citations: row.citations, generated_content: true },
+        draft, slug: draft ? safeSlug(draft.title, 'generated-draft') + '-' + id.slice(0,8) : null,
+      })
+      return json({ run_id: id, status: 'succeeded', ...result }, 200, cors)
+    } catch (error) {
+      return json({ error: error instanceof SafeAgentError ? error.code : 'recovery_failed' }, 422, cors)
+    }
+  }
 
   if (payload.scheduled) return json({ error: 'scheduled_agent_runs_disabled' }, 409, cors)
   if (!payload.agent || !allowedAgents.has(payload.agent)) return json({ error: 'invalid_agent' }, 400, cors)
@@ -152,7 +198,14 @@ Deno.serve(async (request) => {
     })
 
     if (!gatewayResponse.ok) throw new SafeAgentError(`gateway_${gatewayResponse.status}`)
-    const gatewayJson = await gatewayResponse.json()
+    const envelope = await gatewayResponse.text()
+    let gatewayJson
+    try { gatewayJson = JSON.parse(envelope) ?? {} } catch {
+      accumulatedCostUsd = reservedCost
+      await responseIO(run.run_id, 'save', { raw_text: envelope, finish_reason: 'invalid_envelope', actual_cost_usd: reservedCost, citations })
+      await responseIO(run.run_id, 'error', { error: 'invalid_gateway_envelope' })
+      throw new SafeAgentError('invalid_gateway_envelope')
+    }
     accumulatedInputTokens = integerUsage(gatewayJson.usage?.prompt_tokens)
     accumulatedOutputTokens = integerUsage(gatewayJson.usage?.completion_tokens)
     const reportedCost = Number(gatewayJson.usage?.cost ?? NaN)
@@ -162,13 +215,14 @@ Deno.serve(async (request) => {
         ? tokenCost(route, accumulatedInputTokens, accumulatedOutputTokens)
         : reservedCost
 
-    const raw = gatewayJson.choices?.[0]?.message?.content
-    if (typeof raw !== 'string') throw new SafeAgentError('gateway_response_missing_content')
-    let output: Record<string, unknown>
-    try { output = parseGatewayJson(raw) } catch { throw new SafeAgentError('gateway_response_invalid_json') }
-
-    const outputErrors = validateAgentOutput(payload.agent, output)
-    if (outputErrors.length) throw new SafeAgentError('gateway_response_schema_invalid', outputErrors)
+    const choice = gatewayJson.choices?.[0]
+    const raw = choice?.message?.content
+    const reason = typeof raw === 'string' ? choice.finish_reason ?? null : 'missing_content'
+    const text = typeof raw === 'string' ? raw : envelope
+    await responseIO(run.run_id, 'save', { raw_text: text, finish_reason: reason, actual_cost_usd: accumulatedCostUsd,
+      input_tokens: accumulatedInputTokens, output_tokens: accumulatedOutputTokens,
+      provider_id: gatewayJson.id ?? null, citations })
+    const output = await checkedOutput(run.run_id, payload.agent, text, reason)
     const inputTokens = accumulatedInputTokens
     const outputTokens = accumulatedOutputTokens
     if (inputTokens === null || outputTokens === null) throw new SafeAgentError('gateway_usage_missing')
@@ -208,6 +262,7 @@ Deno.serve(async (request) => {
     })
     if (completeError) throw new SafeAgentError(databaseErrorCode(completeError.message))
 
+    await responseIO(run.run_id, 'parsed').catch(() => console.warn('parse_marker_pending', { run_id: run.run_id }))
     console.info('agent_run_succeeded', { run_id: run.run_id, agent: payload.agent, input_tokens: inputTokens, output_tokens: outputTokens })
     return json({ run_id: run.run_id, status: 'succeeded', draft, output: recordedOutput }, 200, cors)
   } catch (cause) {
@@ -301,6 +356,7 @@ function safeSlug(value: string, fallback: string) {
 }
 
 function integerUsage(value: unknown) {
+  if (value == null) return null
   const number = Number(value)
   return Number.isInteger(number) && number >= 0 ? number : null
 }

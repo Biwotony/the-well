@@ -1,8 +1,9 @@
+import './agent-response.test.mjs'
 import { routeFor, tokenCost } from '../supabase/functions/_shared/agent-models.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { allowedAgents, contentFactoryDraft, narrativeWordCount, validateAgentInput, validateAgentOutput } from '../supabase/functions/_shared/agent-contracts.ts'
-import { parseGatewayJson } from '../supabase/functions/_shared/gateway-json.ts'
+import { parseGatewayJson, parseCompletion } from '../supabase/functions/_shared/gateway-json.ts'
 
 test('all four agent contracts are present', () => {
   assert.deepEqual([...allowedAgents].sort(), ['chief_operator', 'content_factory', 'growth_retention', 'story_intelligence'])
@@ -97,4 +98,15 @@ test('server assigns each agent its own model and exact maximum reservation', ()
   assert.equal(routeFor('unexpected'), undefined)
   assert.equal(routeFor('__proto__'), undefined)
   assert.equal(tokenCost(routeFor('growth_retention'), 1, 0), 0.000001)
+})
+
+test('long dialogue, accidental fences, raw newlines and apostrophes survive', () => {
+  const body = ('"Don’t," she said — "it\'s mine."\n\nHe waited.\n').repeat(260)
+  const json = JSON.stringify({episode:{body}})
+  assert.equal(parseCompletion('```json\n'+json+'\n```','stop').episode.body,body)
+  assert.equal(parseCompletion(json.replaceAll('\\n','\n'),'stop').episode.body,body)
+  assert.throws(()=>parseCompletion(json,'length'),/truncated/)
+  assert.throws(()=>parseCompletion(json,null),/incomplete/)
+  assert.throws(()=>parseCompletion('{"body":"he said "no""}','stop'),/invalid_json/)
+  assert.throws(()=>parseCompletion(json.slice(0,-1),'stop'),/invalid_json/)
 })

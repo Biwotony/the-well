@@ -4,7 +4,10 @@ import { type EditorialAuthState } from "../lib/supabase";
 import {
   loadEditorialEpisode,
   loadEditorialWorkspace,
-  requestContentFactoryDraft,
+  inspectAgentRun,
+  runManualAgent,
+  type EditorialAgentRun,
+  type SavedResponse,
   saveChallenge,
   saveEpisode,
   saveJourney,
@@ -86,8 +89,6 @@ function EditorialWorkspaceManager({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [agentBrief, setAgentBrief] = useState("A difficult conversation in a long marriage: show how honesty, respect, faith, and safety can coexist without presenting the story as a real reader testimony.");
-  const [agentBusy, setAgentBusy] = useState(false);
 
   const refresh = async () => {
     setError("");
@@ -138,12 +139,7 @@ function EditorialWorkspaceManager({ userId }: { userId: string }) {
       {error ? <p className="form-message studio-error" role="alert">{error} <button type="button" className="web-text-button" onClick={() => void refresh()}>Try again</button></p> : null}
 
       {workspace && tab === "stories" ? <div className="web-studio-section">
-        <section className="studio-agent-control" aria-busy={agentBusy}>
-          <div><p className="kicker mineral">Human-supervised assistance</p><h2>Content Factory</h2><p>Draft a private story with at least 2,000 words before the reflection questions. The result is labeled as generated content and cannot bypass review, approval, or publication controls.</p></div>
-          <label>Editorial brief<textarea value={agentBrief} maxLength={4000} rows={5} onChange={(event) => setAgentBrief(event.target.value)} /></label>
-          <div className="studio-agent-actions"><button className="primary-button clay" disabled={agentBusy || !workspace.contentFactoryEnabled || agentBrief.trim().length < 40} onClick={async () => { setAgentBusy(true); setError(""); setMessage(""); try { const result = await requestContentFactoryDraft(agentBrief); setMessage(`Private agent draft created. Run ${result.run_id.slice(0, 8)} is ready for human review.`); await refresh(); } catch (cause) { setError(cause instanceof Error ? cause.message : "Content Factory could not run."); } finally { setAgentBusy(false); } }}>{agentBusy ? "Creating private draft…" : "Create private draft"}</button><span>{workspace.contentFactoryEnabled ? "A manual run requires available global and agent budgets." : "Manual generation is paused. You can still write and edit privately."}</span></div>
-          {workspace.agentRuns.length ? <details className="studio-agent-runs"><summary>Recent agent runs</summary><ol>{workspace.agentRuns.slice(0, 5).map((run) => <li key={run.id}><div><strong>{run.agent.replaceAll("_", " ")} · {run.status}</strong><small>{new Date(run.createdAt).toLocaleString()} · {run.model ?? "No model"}{run.actualCostUsd === null ? "" : ` · $${run.actualCostUsd.toFixed(4)}`}</small></div><span>{run.errorMessage ? run.errorMessage.replaceAll("_", " ") : `${run.inputTokens ?? 0} input / ${run.outputTokens ?? 0} output tokens`}</span>{run.knowledgeCitations.length ? <small>{run.knowledgeCitations.length} approved source citation{run.knowledgeCitations.length === 1 ? "" : "s"}</small> : null}</li>)}</ol></details> : null}
-        </section>
+        <AgentDesk workspace={workspace} refresh={refresh} />
         <StudioSectionHeading title="Stories and episodes" description="Draft privately, review carefully, and publish each series and episode through the database gate." action="New story" onAction={() => setForm({ kind: "series" })} />
         {workspace.series.length === 0 ? <StudioEmpty text="No stories have been created yet." /> : workspace.series.map((series) => <article className="studio-content-card" key={series.id}>
           <div className="studio-content-heading"><div><span className={`status ${series.status === "published" ? "published" : series.status === "in_review" ? "review" : "draft"}`}>{statusLabel(series.status)}</span><h3>{series.title}</h3><p>{series.summary}</p></div><LifecycleControls busy={busy} entity="story_series" id={series.id} status={series.status} onTransition={transition} /></div>
@@ -246,4 +242,94 @@ export function EditorialQueueCard({ item, onReview }: { item: EditorialQueueIte
       {item.status === "in_review" ? <button className="primary-button clay" onClick={() => onReview(item)}>Review and approve <ArrowRightIcon /></button> : <p className="web-session-note">Move this draft into review only after consent, safety, and editorial checks are recorded.</p>}
     </article>
   );
+}
+
+const agentNames = {
+  story_intelligence: "Story Intelligence",
+  content_factory: "Content Factory",
+  growth_retention: "Growth & Retention",
+  chief_operator: "Chief Operator",
+} as const;
+
+function AgentDesk({workspace, refresh}: {workspace: EditorialWorkspace; refresh: () => Promise<void>}) {
+  type Agent = EditorialAgentRun["agent"];
+  const [agent, select] = useState<Agent>("content_factory");
+  const [briefs, setBriefs] = useState<Partial<Record<Agent,string>>>({});
+  const [facts, setFacts] = useState<Partial<Record<Agent,string>>>({});
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const brief = briefs[agent] ?? "";
+  const needsData = agent === "growth_retention" || agent === "chief_operator";
+  const label = agentNames[agent];
+  async function run() {
+    if (busy) return;
+    setBusy(true); setNote("");
+    try {
+      const result = await runManualAgent(agent, brief, facts[agent] ?? "");
+      setNote(result.status === "succeeded" ? (agent === "content_factory" ? "Private draft created for review." : "Private report ready in Recent agent runs.") : "Check the run status below.");
+    } catch (e) { setNote(e instanceof Error ? e.message : "Check recent runs before retrying."); }
+    finally { await refresh(); setBusy(false); }
+  }
+  return <section className="studio-agent-control" aria-busy={busy}>
+    <div><p className="kicker mineral">Human-supervised assistance</p><h2>{label}</h2></div>
+    <div className="studio-agent-actions" role="group" aria-label="Select an agent" style={{flexWrap:"wrap"}}>
+      {(Object.keys(agentNames) as Agent[]).map(key =>
+        <button key={key} type="button" aria-pressed={key === agent} disabled={busy}
+          className={key === agent ? "primary-button clay" : "secondary-button"}
+          onClick={() => {select(key); setNote("");}}>{agentNames[key]}</button>)}
+    </div>
+    <p>{agent === "content_factory" ? "Create a private draft with at least 2,000 words before reflection questions." :
+      agent === "story_intelligence" ? "Explore angles and gaps using approved sources." :
+      "Provide verified aggregate data only. Leave out personal information and credentials."}</p>
+    <label>{needsData ? "Objective" : "Editorial brief"}<textarea value={brief} maxLength={4000} rows={5}
+      onChange={event => setBriefs({...briefs, [agent]:event.target.value})} /></label>
+    {needsData && <label>{agent === "chief_operator" ? "System snapshot (JSON)" : "Verified metrics (JSON)"}
+      <textarea value={facts[agent] ?? ""} rows={3} maxLength={8000} onChange={event => setFacts({...facts,[agent]:event.target.value})}/></label>}
+    <div className="studio-agent-actions">
+      <button type="button" className="primary-button clay" disabled={busy || !workspace.enabledAgents.includes(agent) ||
+        brief.trim().length < 40 || (needsData && !facts[agent]?.trim())} onClick={run}>
+        {busy ? "Running…" : agent === "content_factory" ? "Create private draft" : "Run " + label}</button>
+      <span>{workspace.enabledAgents.includes(agent) ? "Each new run uses budget. Enter at least 40 characters. Nothing publishes automatically." : "Manual generation is paused."}</span>
+    </div>
+    {note && <p role="status">{note}</p>}
+    <details className="studio-agent-runs"><summary>Recent agent runs</summary>
+      <ol>{workspace.agentRuns.map(run => <ResponseRow key={run.id} run={run} refresh={refresh} />)}</ol>
+    </details>
+  </section>;
+}
+
+function ResponseRow({run,refresh}:{run: EditorialAgentRun;refresh:()=>Promise<void>}) {
+  const [saved,setSaved] = useState<SavedResponse | null>(null);
+  const [busy,setBusy] = useState(false);
+  const [message,setMessage] = useState("");
+  async function inspect(replay = false) {
+    setBusy(true); setMessage("");
+    try {
+      if (replay) {
+        try { await inspectAgentRun(run.id,"reparse"); setMessage("Recovered privately with no new model call."); }
+        catch (e) { setMessage(e instanceof Error ? e.message : "Unable to recover."); }
+        await refresh();
+      }
+      setSaved(await inspectAgentRun(run.id,"read"));
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Response unavailable."); }
+    finally { setBusy(false); }
+  }
+  return <li style={{display:"block",overflowWrap:"anywhere"}}>
+    <strong>{agentNames[run.agent]} · {run.status}</strong>
+    <p>{new Date(run.createdAt).toLocaleString()} · {run.model} · {run.actualCostUsd === null ? "Cost pending" : "$"+run.actualCostUsd.toFixed(6)}</p>
+    <p>{run.inputTokens ?? "—"} input / {run.outputTokens ?? "—"} output tokens · {run.knowledgeCitations.length} sources</p>
+    {run.errorMessage && <p>{run.errorMessage}</p>}
+    <details onToggle={event=>{if(event.currentTarget.open && !busy && !saved) void inspect();}}>
+      <summary>Raw Response</summary>
+      {busy && <p role="status">Loading…</p>}
+      {message && <p role="status">{message}</p>}
+      {saved && <>
+        <p>Finish reason · {saved.finish_reason ?? "unknown"} · {saved.parse_state}</p>
+        {saved.parse_error && <p>{saved.parse_error}</p>}
+        <pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:"24rem",overflow:"auto"}}>{saved.raw_text}</pre>
+        {run.status === "failed" && saved.finish_reason === "stop" &&
+          <button type="button" className="secondary-button" disabled={busy} onClick={()=>void inspect(true)}>Re-parse · $0</button>}
+      </>}
+    </details>
+  </li>;
 }
