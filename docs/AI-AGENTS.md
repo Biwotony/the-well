@@ -1,8 +1,8 @@
 # Four-Agent Runtime and Activation Guide
 
-Last verified: 2026-11-18. Production project: `najwlozwzcvlbwkbrmxt`.
+Last verified: 2026-12-17. Production project: `najwlozwzcvlbwkbrmxt`.
 
-The four agents are human-supervised tools. They cannot publish, message readers, change roles, start another agent, approve spending, deploy software, or schedule themselves. The approved production budgets operate behind a combined `$0.60` daily ceiling, while every run remains manual and automatic publication remains disabled.
+The four agents are human-supervised tools. They cannot publish, message readers, change roles, start another agent, approve spending, deploy software, or schedule themselves. All four agent budgets and the global switch are disabled. Runs remain manual and automatic publication remains disabled.
 
 ## Agent contracts
 
@@ -31,25 +31,16 @@ Duplicate idempotency keys with the same request fingerprint return the existing
 
 ## Spending controls
 
-Configured per-agent daily limits are active behind a combined `$0.60` application-level ceiling:
+The following dormant daily limits cover one full reservation per agent at standard rates. Shorter runs can leave room for additional manual requests. The global daily ceiling is $0.0809.
 
-| Agent | Daily limit | Input ceiling | Output ceiling | Calls/run |
-| --- | ---: | ---: | ---: | ---: |
-| Story Intelligence | $0.20 | 12,000 | 4,000 | 1 |
-| Content Factory | $0.05 | 6,000 | 3,000 | 1 |
-| Growth & Retention | $0.15 | 12,000 | 4,000 | 1 |
-| Chief Operator | $0.20 | 12,000 | 4,000 | 1 |
+| Agent | Gateway model | Input tokens | Output tokens | USD daily |
+| --- | --- | ---: | ---: | ---: |
+| Story Intelligence | openai/gpt-5.4-mini | 12,000 | 4,000 | 0.0270 |
+| Content Factory | openai/gpt-5.4-mini | 6,000 | 6,000 | 0.0315 |
+| Growth & Retention | openai/gpt-4.1-mini | 12,000 | 4,000 | 0.0112 |
+| Chief Operator | openai/gpt-4.1-mini | 12,000 | 4,000 | 0.0112 |
 
-The private global budget is enabled with a `$0.60` daily limit. Missing prices, missing usage, usage above a ceiling, or cost above the reservation all fail closed. Scheduled execution and automatic publication remain disabled; disabling either the agent budget or global budget is the manual stop mechanism.
-
-## Production model
-
-Pricing and model metadata were checked against the live Vercel AI Gateway catalog on 2026-11-18:
-
-- Production model: `openai/gpt-4.1-nano`, served through the Azure route. Live Gateway metadata reports strict structured output, zero-data retention, provider no-training, $0.10 per million input tokens, and $0.40 per million output tokens. It is covered by the active Vercel Gateway credit and succeeded in the bounded production trial. Recheck the live catalog before changing this time-sensitive selection.
-- Paid-tier fallback candidate: `openai/gpt-5.4`, $2.50 per million input tokens and $15 per million output tokens. Gateway metadata reports a 1.05M context, 128K output, structured output, zero-data-retention on all routes, and no-training on all routes.
-
-The production Gateway credential remains stored only as a Supabase Edge Function secret. Model and price environment values are configured in Supabase; no credential is committed to the repository.
+The runner reads AI_GATEWAY_API_KEY from Supabase secrets. Server-side routes and prices live together in supabase/functions/_shared/agent-models.ts. Legacy shared AI_MODEL and price variables no longer select the model or rates. Check [GPT-5.4 Mini](https://vercel.com/ai-gateway/models/openai/gpt-5.4-mini) and [GPT-4.1 Mini](https://vercel.com/ai-gateway/models/openai/gpt-4.1-mini) pricing and team access before enabling spend. GPT-5.4 Mini requires paid access. No fallback or automatic retry is configured. Keep one call per run. A successful provider trial and editorial evaluation remain pending for these routes.
 
 ## Evaluation and activation
 

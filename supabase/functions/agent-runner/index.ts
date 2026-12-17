@@ -11,6 +11,8 @@ import {
 } from '../_shared/agent-contracts.ts'
 import { parseGatewayJson } from '../_shared/gateway-json.ts'
 
+import { routeFor, tokenCost } from '../_shared/agent-models.ts'
+
 type KnowledgeMatch = {
   chunk_id: number
   document_external_id: string
@@ -77,15 +79,14 @@ Deno.serve(async (request) => {
   if (!budget.enabled) return json({ error: 'agent_disabled' }, 409, cors)
 
   const gatewayKey = Deno.env.get('AI_GATEWAY_API_KEY')
-  const model = Deno.env.get('AI_MODEL')
-  const inputPrice = positiveNumber(Deno.env.get('AI_INPUT_USD_PER_TOKEN'))
-  const outputPrice = positiveNumber(Deno.env.get('AI_OUTPUT_USD_PER_TOKEN'))
-  if (!gatewayKey || !model) return json({ error: 'ai_provider_not_configured' }, 503, cors)
-  if (!inputPrice || !outputPrice) return json({ error: 'pricing_not_configured' }, 503, cors)
+  if (!gatewayKey) return json({ error: 'ai_provider_not_configured' }, 503, cors)
+  const route = routeFor(payload.agent)
+  if (!route || !(route.input > 0 && route.output > 0)) return json({ error: 'pricing_not_configured' }, 503, cors)
+  const { model } = route
 
   const idempotencyKey = request.headers.get('idempotency-key') ?? payload.idempotency_key ?? ''
   const fingerprint = await sha256(stableStringify({ agent: payload.agent, input: validatedInput.input, model }))
-  const reservedCost = roundCost((Number(budget.max_input_tokens) * inputPrice + Number(budget.max_output_tokens) * outputPrice) * Number(budget.max_model_calls))
+  const reservedCost = tokenCost(route, Number(budget.max_input_tokens), Number(budget.max_output_tokens), Number(budget.max_model_calls))
   const { data: reserved, error: reserveError } = await admin.rpc('reserve_agent_run', {
     p_agent: payload.agent,
     p_requested_by: requestedBy,
@@ -132,7 +133,7 @@ Deno.serve(async (request) => {
     modelCalls = 1
     const gatewayResponse = await fetch(gatewayUrl, {
       method: 'POST',
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(payload.agent === 'content_factory' ? 100_000 : 45_000),
       headers: {
         authorization: `Bearer ${gatewayKey}`,
         'content-type': 'application/json',
@@ -154,11 +155,11 @@ Deno.serve(async (request) => {
     const gatewayJson = await gatewayResponse.json()
     accumulatedInputTokens = integerUsage(gatewayJson.usage?.prompt_tokens)
     accumulatedOutputTokens = integerUsage(gatewayJson.usage?.completion_tokens)
-    const reportedCost = Number(gatewayJson.usage?.cost)
+    const reportedCost = Number(gatewayJson.usage?.cost ?? NaN)
     accumulatedCostUsd = Number.isFinite(reportedCost) && reportedCost >= 0
       ? roundCost(reportedCost)
       : accumulatedInputTokens !== null && accumulatedOutputTokens !== null
-        ? roundCost(accumulatedInputTokens * inputPrice + accumulatedOutputTokens * outputPrice)
+        ? tokenCost(route, accumulatedInputTokens, accumulatedOutputTokens)
         : reservedCost
 
     const raw = gatewayJson.choices?.[0]?.message?.content
@@ -297,11 +298,6 @@ function json(value: unknown, status: number, extraHeaders: Record<string, strin
 function safeSlug(value: string, fallback: string) {
   const slug = value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64)
   return slug || fallback
-}
-
-function positiveNumber(value: string | undefined) {
-  const number = Number(value)
-  return Number.isFinite(number) && number > 0 ? number : null
 }
 
 function integerUsage(value: unknown) {

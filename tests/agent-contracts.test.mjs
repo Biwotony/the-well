@@ -1,3 +1,4 @@
+import { routeFor, tokenCost } from '../supabase/functions/_shared/agent-models.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { allowedAgents, contentFactoryDraft, narrativeWordCount, validateAgentInput, validateAgentOutput } from '../supabase/functions/_shared/agent-contracts.ts'
@@ -78,4 +79,22 @@ test('runner sends every argument required by both billing outcomes', async () =
     assert.deepEqual(keys.sort(), declaration.match(/\bp_\w+/g).sort())
     assert.match(call, /p_model_calls: modelCalls/)
   }
+})
+
+test('server assigns each agent its own model and exact maximum reservation', () => {
+  for (const [agent, model, input, output, usd] of [
+    ['story_intelligence', 'openai/gpt-5.4-mini', 12000, 4000, 0.027],
+    ['content_factory', 'openai/gpt-5.4-mini', 6000, 6000, 0.0315],
+    ['growth_retention', 'openai/gpt-4.1-mini', 12000, 4000, 0.0112],
+    ['chief_operator', 'openai/gpt-4.1-mini', 12000, 4000, 0.0112],
+  ]) {
+    const route = routeFor(agent)
+    assert.equal(route.model, model)
+    assert.equal(tokenCost(route, input, output), usd)
+    assert.equal(tokenCost(route, input, output, 2), 2 * usd)
+    assert.ok(validateAgentInput(agent, {model: 'override'}).errors.length)
+  }
+  assert.equal(routeFor('unexpected'), undefined)
+  assert.equal(routeFor('__proto__'), undefined)
+  assert.equal(tokenCost(routeFor('growth_retention'), 1, 0), 0.000001)
 })
