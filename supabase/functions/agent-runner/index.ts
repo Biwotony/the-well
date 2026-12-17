@@ -179,7 +179,7 @@ Deno.serve(async (request) => {
     modelCalls = 1
     const gatewayResponse = await fetch(gatewayUrl, {
       method: 'POST',
-      signal: AbortSignal.timeout(payload.agent === 'content_factory' ? 100_000 : 45_000),
+      signal: payload.agent === 'content_factory' ? AbortSignal.timeout(100_000) : AbortSignal.timeout(45_000),
       headers: {
         authorization: `Bearer ${gatewayKey}`,
         'content-type': 'application/json',
