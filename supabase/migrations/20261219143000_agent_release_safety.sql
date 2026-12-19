@@ -163,6 +163,8 @@ AS $function$
   where id = p_run_id and status in ('queued', 'running');
 $function$;
 
+-- A missing gateway receipt is a pending reservation, never an actual charge.
+alter table app_private.agent_responses alter column actual_cost_usd drop not null;
 CREATE OR REPLACE FUNCTION public.agent_response_io(p_run uuid, p_action text, p_data jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -189,7 +191,10 @@ begin
    return '{"state":"raw_saved"}';
  end if;
  select * into a from app_private.agent_responses where run_id=p_run;
- if not found then return null; end if;
+ if not found then
+   if p_action='read' then return null; end if;
+   raise exception 'missing_saved_response';
+ end if;
  if p_action='read' then
    return to_jsonb(a)||jsonb_build_object('agent',r.agent,'status',r.status,'stale',r.status='running' and a.saved_at < now()-interval '5 minutes');
  elsif p_action='error' then
@@ -203,7 +208,7 @@ begin
    if p_action='finish' and r.status<>'running' then raise exception 'inactive_run'; end if;
    if p_action='recover' and r.status<>'failed' and
       not (r.status='running' and a.saved_at < now()-interval '5 minutes') then raise exception 'not_stale'; end if;
-   if a.input_tokens is null or a.output_tokens is null
+   if a.actual_cost_usd is null or a.input_tokens is null or a.output_tokens is null
       or a.finish_reason is distinct from 'stop' or a.actual_cost_usd<0
       or (r.model_calls=1 and (r.actual_cost_usd is distinct from a.actual_cost_usd or
           r.input_tokens is distinct from a.input_tokens or r.output_tokens is distinct from a.output_tokens))

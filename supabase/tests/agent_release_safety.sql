@@ -23,6 +23,8 @@ begin
  perform public.fail_agent_run(r,'preflight','[]',0,null,null,0);
  if (select actual_cost_usd from public.agent_runs where id=r) is distinct from 0 then raise exception 'preflight wrongly charged'; end if;
 
+ -- Exclude the earlier CI overrun fixture from this isolated day.
+ update public.agent_runs set created_at=current_date-interval '2 days' where agent='growth_retention';
  update public.agent_budgets set enabled=true,daily_limit_usd=0.01 where agent='growth_retention';
  select run_id into r from public.reserve_agent_run('growth_retention',auth.uid(),'{}','mock','lost-response-1',repeat('a',64),0.01,false);
  perform public.fail_agent_run(r,'timeout','[]',0,null,null,1);

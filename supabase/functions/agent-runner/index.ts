@@ -216,8 +216,7 @@ Deno.serve(async (request) => {
     const envelope = await gatewayResponse.text()
     let gatewayJson
     try { gatewayJson = JSON.parse(envelope) ?? {} } catch {
-      accumulatedCostUsd = reservedCost
-      await responseIO(run.run_id, 'save', { raw_text: envelope, finish_reason: 'invalid_envelope', actual_cost_usd: reservedCost, citations })
+      await responseIO(run.run_id, 'save', { raw_text: envelope, finish_reason: 'invalid_envelope', actual_cost_usd: null, citations })
       await responseIO(run.run_id, 'error', { error: 'invalid_gateway_envelope' })
       throw new SafeAgentError('invalid_gateway_envelope')
     }
@@ -228,13 +227,13 @@ Deno.serve(async (request) => {
       ? roundCost(reportedCost)
       : accumulatedInputTokens !== null && accumulatedOutputTokens !== null
         ? tokenCost(route, accumulatedInputTokens, accumulatedOutputTokens)
-        : reservedCost
+        : 0
 
     const choice = gatewayJson.choices?.[0]
     const raw = choice?.message?.content
     const reason = typeof raw === 'string' ? choice.finish_reason ?? null : 'missing_content'
     const text = typeof raw === 'string' ? raw : envelope
-    await responseIO(run.run_id, 'save', { raw_text: text, finish_reason: reason, actual_cost_usd: accumulatedCostUsd,
+    await responseIO(run.run_id, 'save', { raw_text: text, finish_reason: reason, actual_cost_usd: accumulatedCostUsd || null,
       input_tokens: accumulatedInputTokens, output_tokens: accumulatedOutputTokens,
       provider_id: gatewayJson.id ?? null, citations })
     const output = await checkedOutput(run.run_id, payload.agent, text, reason, mode)
@@ -243,6 +242,7 @@ Deno.serve(async (request) => {
     if (inputTokens === null || outputTokens === null) throw new SafeAgentError('gateway_usage_missing')
     if (inputTokens > Number(budget.max_input_tokens) || outputTokens > Number(budget.max_output_tokens)) throw new SafeAgentError('gateway_usage_exceeded_limit')
 
+    if (!accumulatedCostUsd) throw new SafeAgentError('gateway_usage_missing')
     const actualCost = accumulatedCostUsd
     const recordedOutput = { ...output, knowledge_citations: citations, generated_content: true }
     if (payload.agent === 'content_factory') {

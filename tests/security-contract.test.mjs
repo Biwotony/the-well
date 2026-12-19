@@ -92,7 +92,10 @@ test("the lean pilot does not accept or claim to store story submissions", async
 test("the AI runner can only create draft-origin content", async () => {
   const source = await readFile(agentUrl, "utf8");
   const migration = await readFile(agentRuntimeMigrationUrl, "utf8");
-  assert.match(source, /rpc\('store_content_factory_draft'/);
+  const safety = await readFile(new URL("../supabase/migrations/20261219143000_agent_release_safety.sql", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /rpc\('store_content_factory_draft'/);
+  assert.match(source, /responseIO\(run.run_id, 'finish', \{ draft, slug, output: recordedOutput/);
+  assert.match(safety, /public\.store_content_factory_draft\([\s\S]+perform public\.complete_agent_run\(/);
   assert.match(migration, /insert into public\.story_series[\s\S]+?'draft'[\s\S]+?'agent'/i);
   assert.match(migration, /insert into public\.story_episodes[\s\S]+?'draft'[\s\S]+?'agent'/i);
   assert.doesNotMatch(source, /status:\s*"published"/);
@@ -106,14 +109,15 @@ test("the AI runtime recovers stale work and accounts for billed failures", asyn
     readFile(agentRecoveryMigrationUrl, "utf8"),
   ]);
   assert.match(migration, /stale_run_timeout_reaped/);
-  assert.match(migration, /when status = 'failed' then coalesce\(actual_cost_usd, 0\)/i);
+  const safety = await readFile(new URL("../supabase/migrations/20261219143000_agent_release_safety.sql", import.meta.url), "utf8");
+  assert.equal(safety.match(/when status = 'failed' then coalesce\(actual_cost_usd, reserved_cost_usd\)/gi)?.length, 2);
   assert.match(migration, /budget_overrun = p_actual_cost_usd >/i);
   assert.match(migration, /p_model_calls > limits\.max_model_calls/i);
   assert.match(migration, /story_series_unique_agent_run_idx/i);
   assert.match(migration, /agent_budgets_editor_read/i);
   assert.match(migration, /revoke insert, update on public\.challenge_completions from authenticated/i);
   assert.match(migration, /alter table public\.editorial_audit alter column actor_id drop not null/i);
-  assert.match(source, /p_actual_cost_usd: accumulatedCostUsd/);
+  assert.match(source, /p_actual_cost_usd: modelCalls && !accumulatedCostUsd \? null : accumulatedCostUsd/);
   assert.match(source, /p_model_calls: modelCalls/);
   assert.match(source, /AbortSignal\.timeout\(45_000\)/);
   assert.match(source, /sha256\(`reporting:\$\{userId\}`\)/);
