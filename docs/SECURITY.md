@@ -10,7 +10,7 @@ THE WELL product tables are `profiles`, `user_roles`, `story_series`, `story_epi
 
 The `app_private` schema contains protected role and trigger helpers. It is not intended for Data API exposure. There are no public or private views in the audited production database.
 
-Twelve pre-existing public-schema tables belong to a separate legacy workload: `sources`, `source_items`, `source_snapshots`, `listings`, `users`, `saved_searches`, `alerts_sent`, `submissions`, `events`, `listing_source_items`, `magic_link_tokens`, and `user_sessions`. They currently have RLS disabled. Production grants no privileges on them to `anon` or `authenticated`, and every table was empty during the audit, but their public-schema location remains an unresolved isolation risk. See `PR3_DATABASE_SECURITY_DECISION.md`.
+Twelve pre-existing public-schema tables belong to a separate legacy workload: `sources`, `source_items`, `source_snapshots`, `listings`, `users`, `saved_searches`, `alerts_sent`, `submissions`, `events`, `listing_source_items`, `magic_link_tokens`, and `user_sessions`. They currently have RLS disabled. Production grants no privileges on them to `anon` or `authenticated`, and every table was empty during the audit, but their public-schema location remains an unresolved isolation risk. See `archive/PR3_DATABASE_SECURITY_DECISION.md`.
 
 ## Non-negotiable controls
 

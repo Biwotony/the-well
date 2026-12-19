@@ -9,7 +9,7 @@ const agentRecoveryMigrationUrl = new URL("../supabase/migrations/20261128120000
 const agentUrl = new URL("../supabase/functions/agent-runner/index.ts", import.meta.url);
 const authUrl = new URL("../src/lib/supabase.ts", import.meta.url);
 const editorialUrl = new URL("../src/lib/editorial.ts", import.meta.url);
-const prototypeUrl = new URL("../src/Prototype.tsx", import.meta.url);
+const appUrl = new URL("../src/app/OurHonestDaysApp.tsx", import.meta.url);
 
 test("every exposed product table enables row-level security", async () => {
   const sql = await readFile(migrationUrl, "utf8");
@@ -81,7 +81,7 @@ test("the browser uses guarded lifecycle transitions and never forges approval f
 });
 
 test("the lean pilot does not accept or claim to store story submissions", async () => {
-  const source = await readFile(prototypeUrl, "utf8");
+  const source = await readFile(appUrl, "utf8");
   const closed = source.match(/function WebsiteSubmission[\s\S]*?\n}/)?.[0];
   assert.ok(closed);
   assert.match(closed, /Return home/);

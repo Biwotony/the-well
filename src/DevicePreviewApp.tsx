@@ -1,10 +1,10 @@
 import { MobileRuntime } from "./mobile";
-import Prototype from "./Prototype";
+import OurHonestDaysApp from "./app/OurHonestDaysApp";
 
 export default function DevicePreviewApp() {
   return (
     <MobileRuntime>
-      <Prototype mode="device" />
+      <OurHonestDaysApp mode="device" />
     </MobileRuntime>
   );
 }
