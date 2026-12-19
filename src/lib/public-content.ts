@@ -59,12 +59,10 @@ export type PublicJourney = {
 };
 
 export type PublicJourneyStep = {
-  id: string;
-  journeyId: string;
-  stepNumber: number;
-  title: string;
-  description: string;
-  challengeId: string | null;
+  id: string; journeyId: string; stepNumber: number; title: string; description: string; challengeId: string | null;
+  storySeriesId: string | null; opening: string | null; scriptureReference: string | null; scriptureContext: string | null;
+  conversation: string | null; reflectionQuestions: string[]; practice: string | null; prayer: string | null;
+  tomorrowInvitation: string | null; estimatedMinutes: number;
 };
 
 export type PublicContentCatalog = {
@@ -123,14 +121,9 @@ type JourneyRow = {
   published_at: string;
 };
 
-type JourneyStepRow = {
-  id: string;
-  journey_id: string;
-  step_number: number;
-  title: string;
-  description: string;
-  challenge_id: string | null;
-};
+type JourneyStepRow = { id:string;journey_id:string;step_number:number;title:string;description:string;challenge_id:string|null;
+ story_series_id:string|null;opening:string|null;scripture_reference:string|null;scripture_context:string|null;conversation:string|null;
+ reflection_questions:string[]|null;practice:string|null;prayer:string|null;tomorrow_invitation:string|null;estimated_minutes:number };
 
 const now = () => new Date().toISOString();
 
@@ -180,7 +173,7 @@ export function createSupabasePublicContentRepository(client: SupabaseClient): P
           .eq("status", "published")
           .lte("published_at", visibleAt)
           .order("published_at", { ascending: false })
-          .limit(12),
+          .limit(50),
       ]);
 
       const series = seriesResult.map((row) => ({
@@ -239,7 +232,7 @@ export function createSupabasePublicContentRepository(client: SupabaseClient): P
     async loadJourneySteps(journeyId) {
       const result = await client
         .from("journey_steps")
-        .select("id,journey_id,step_number,title,description,challenge_id")
+        .select("id,journey_id,step_number,title,description,challenge_id,story_series_id,opening,scripture_reference,scripture_context,conversation,reflection_questions,practice,prayer,tomorrow_invitation,estimated_minutes")
         .eq("journey_id", journeyId)
         .order("step_number", { ascending: true })
         .limit(60);
@@ -250,7 +243,10 @@ export function createSupabasePublicContentRepository(client: SupabaseClient): P
         stepNumber: row.step_number,
         title: row.title,
         description: row.description,
-        challengeId: row.challenge_id,
+        challengeId: row.challenge_id, storySeriesId: row.story_series_id, opening: row.opening,
+        scriptureReference: row.scripture_reference, scriptureContext: row.scripture_context, conversation: row.conversation,
+        reflectionQuestions: row.reflection_questions ?? [], practice: row.practice, prayer: row.prayer,
+        tomorrowInvitation: row.tomorrow_invitation, estimatedMinutes: row.estimated_minutes ?? 10,
       }));
     },
   };
