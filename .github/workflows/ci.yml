@@ -50,7 +50,15 @@ jobs:
             supabase/migrations/20261111123000_secure_agent_runtime.sql \
             supabase/migrations/20261128120000_harden_agent_runtime_recovery.sql \
             supabase/seed.sql \
-            tests/security-db-assertions.sql; do
+            tests/security-db-assertions.sql \
+            tests/phase1-db-setup.sql \
+            supabase/migrations/20261217154500_private_agent_recovery.sql \
+            supabase/migrations/20261219125500_owner_inbox.sql \
+            supabase/migrations/20261219125600_owner_priorities.sql \
+            supabase/migrations/20261219143000_agent_release_safety.sql \
+            supabase/tests/owner_inbox.sql \
+            supabase/tests/owner_priorities.sql \
+            supabase/tests/agent_release_safety.sql; do
             docker exec -i well-security-db psql -X -U postgres -v ON_ERROR_STOP=1 < "$sql"
           done
       # GitHub's hosted Ubuntu image already carries Chromium's runtime libraries.

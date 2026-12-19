@@ -98,7 +98,7 @@ Deno.serve(async (request) => {
       const row = await responseIO(id, 'read')
       if (!row) return json({ error: 'no_saved_response' }, 404, cors)
       if (payload.action === 'read') return json(row, 200, cors)
-      if (row.status !== 'failed' || !allowedAgents.has(row.agent)) return json({ error: 'not_recoverable' }, 409, cors)
+      if ((row.status !== 'failed' && !row.stale) || !allowedAgents.has(row.agent)) return json({ error: 'not_recoverable' }, 409, cors)
       const original = await admin.from('agent_runs').select('input').eq('id',id).single()
       if (original.error) throw new SafeAgentError('recovery_failed')
       const output = await checkedOutput(id, row.agent, row.raw_text, row.finish_reason, original.data.input?.workflow)
@@ -224,7 +224,7 @@ Deno.serve(async (request) => {
     accumulatedInputTokens = integerUsage(gatewayJson.usage?.prompt_tokens)
     accumulatedOutputTokens = integerUsage(gatewayJson.usage?.completion_tokens)
     const reportedCost = Number(gatewayJson.usage?.cost ?? NaN)
-    accumulatedCostUsd = Number.isFinite(reportedCost) && reportedCost >= 0
+    accumulatedCostUsd = Number.isFinite(reportedCost) && reportedCost > 0
       ? roundCost(reportedCost)
       : accumulatedInputTokens !== null && accumulatedOutputTokens !== null
         ? tokenCost(route, accumulatedInputTokens, accumulatedOutputTokens)
@@ -244,27 +244,15 @@ Deno.serve(async (request) => {
     if (inputTokens > Number(budget.max_input_tokens) || outputTokens > Number(budget.max_output_tokens)) throw new SafeAgentError('gateway_usage_exceeded_limit')
 
     const actualCost = accumulatedCostUsd
-    let draft: { series_id: string; episode_id: string } | null = null
+    const recordedOutput = { ...output, knowledge_citations: citations, generated_content: true }
     if (payload.agent === 'content_factory') {
-      const normalized = contentFactoryDraft(output)
-      const slug = `${safeSlug(normalized.title, 'generated-draft')}-${run.run_id.slice(0, 8)}`
-      const { data: stored, error: storeError } = await admin.rpc('store_content_factory_draft', {
-        p_run_id: run.run_id,
-        p_slug: slug,
-        p_title: normalized.title,
-        p_summary: normalized.summary,
-        p_featured_quote: normalized.featuredQuote,
-        p_sensitive_topics: normalized.sensitiveTopics,
-        p_episode_title: normalized.episodeTitle,
-        p_episode_excerpt: normalized.episodeExcerpt,
-        p_episode_body: normalized.episodeBody,
-        p_reading_minutes: normalized.readingMinutes,
-      })
-      if (storeError || !stored?.[0]) throw new SafeAgentError('draft_storage_failed')
-      draft = stored[0]
+      const draft = contentFactoryDraft(output)
+      const slug = `${safeSlug(draft.title, 'generated-draft')}-${run.run_id.slice(0, 8)}`
+      // A single database transaction creates the story, routes it and settles the run.
+      const result = await responseIO(run.run_id, 'finish', { draft, slug, output: recordedOutput })
+      return json({ run_id: run.run_id, status: 'succeeded', ...result, output: recordedOutput }, 200, cors)
     }
 
-    const recordedOutput = { ...output, knowledge_citations: citations, generated_content: true }
     const { error: completeError } = await admin.rpc('complete_agent_run', {
       p_run_id: run.run_id,
       p_output: recordedOutput,
@@ -279,7 +267,7 @@ Deno.serve(async (request) => {
 
     await responseIO(run.run_id, 'parsed').catch(() => console.warn('parse_marker_pending', { run_id: run.run_id }))
     console.info('agent_run_succeeded', { run_id: run.run_id, agent: payload.agent, input_tokens: inputTokens, output_tokens: outputTokens })
-    return json({ run_id: run.run_id, status: 'succeeded', draft, output: recordedOutput }, 200, cors)
+    return json({ run_id: run.run_id, status: 'succeeded', draft: null, output: recordedOutput }, 200, cors)
   } catch (cause) {
     const failure = cause instanceof SafeAgentError ? cause : new SafeAgentError('agent_run_failed')
     try {
@@ -287,7 +275,7 @@ Deno.serve(async (request) => {
         p_run_id: run.run_id,
         p_error_code: failure.code,
         p_validation_errors: failure.details,
-        p_actual_cost_usd: accumulatedCostUsd,
+        p_actual_cost_usd: modelCalls && !accumulatedCostUsd ? null : accumulatedCostUsd,
         p_input_tokens: accumulatedInputTokens,
         p_output_tokens: accumulatedOutputTokens,
         p_model_calls: modelCalls,
