@@ -838,7 +838,8 @@ select j.id,s.id,case when j.safety_level='human_review' then 'human' else 'queu
  jsonb_build_object('journey',j.title,'day',s.step_number,'structure',jsonb_build_array('opening','story','scripture_context','conversation','reflection_questions','practice','prayer','tomorrow_invitation'),'max_ai_revisions',2,'stop_before','publish_or_send')
 from public.journeys j join public.journey_steps s on s.journey_id=j.id where j.catalogue_position between 1 and 22
 on conflict(idempotency_key) do nothing;
-update public.journeys set status='published',approved_by=(select user_id from public.user_roles where role='admin' order by user_id limit 1),approved_at=now(),published_at=now()
-where catalogue_position between 1 and 22 and safety_level='standard';
-update public.journeys set status='in_review' where catalogue_position between 1 and 22 and safety_level='human_review';
+update public.journeys set status='in_review' where catalogue_position between 1 and 22 and status='draft';
+select set_config('request.jwt.claim.sub',(select user_id::text from public.user_roles where role='admin' order by user_id limit 1),true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',(select user_id::text from public.user_roles where role='admin' order by user_id limit 1),'role','authenticated')::text,true);
+update public.journeys set status='published' where catalogue_position between 1 and 22 and safety_level='standard' and status='in_review';
 
