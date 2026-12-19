@@ -1,45 +1,147 @@
-.web-journey-grid {
+/* Guided journeys share the reader's headline face, prose size and reading measure. */
+.web-app .journey-intro {
   display: grid;
+  max-width: none;
+  grid-template-columns: minmax(0, 1fr) 32%;
+  gap: 5%;
+  align-items: center;
+  margin-bottom: clamp(32px, 5vw, 64px);
+}
+.journey-landscape { width: 100%; max-width: 400px; justify-self: end; }
+.web-app :is(.journey-heading, .journey-intro) .hero-kicker { margin-bottom: 18px; }
+.web-app .journey-intro div > p:last-child,
+.web-app .journey-heading h1 + p {
+  margin: 0;
+  max-width: 56ch;
+  font-size: clamp(1.05rem, 1.4vw, 1.2rem);
+}
+.web-app .journey-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: #355e51;
+  font-size: .79rem;
+  font-weight: 700;
+}
+.web-journey-library {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(32px, 6vw, 88px);
+}
+.web-journey-library > button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  padding: clamp(24px, 3vw, 38px) 0;
+  border: 0;
+  border-top: 1px solid var(--well-line);
+  background: transparent;
+  color: var(--well-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.web-journey-library .journey-meta { justify-content: space-between; }
+.web-journey-library svg, .journey-reading-link svg, .journey-chevron {
+  width: 23px;
+  height: 23px;
+  color: var(--well-clay);
+}
+.web-journey-library strong, .journey-day-title, .journey-exercise-title {
+  font: 400 clamp(1.85rem, 2.65vw, 2.4rem)/1.12 "DM Serif Display", Georgia, serif;
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+.web-journey-library strong { margin: 12px 0; }
+.journey-summary { font-size: 1.025rem; line-height: 1.65; color: var(--well-muted); max-width: 54ch; }
+.web-journey-library button:is(:hover, :focus-visible) strong,
+.journey-days summary:is(:hover, :focus-visible) .journey-day-title { color: var(--well-clay-dark); }
+.journey-exercise-title { border-top: 1px solid var(--well-line); margin: 0; padding-top: 48px; }
+.web-app .journey-reader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+  gap: clamp(48px, 7vw, 110px);
   align-items: start;
-  grid-template-columns: minmax(360px, 0.75fr) minmax(0, 1.25fr);
-  gap: 80px;
+  margin-top: clamp(22px, 3vw, 44px);
+}
+.web-app .journey-heading { margin: 0; }
+.web-app .journey-heading h1 { font-size: clamp(2.4rem, 4vw, 4rem); }
+.journey-heading button { margin-top: 24px; }
+.journey-days { list-style: none; margin: 0; padding: 0; min-width: 0; border-bottom: 1px solid var(--well-line); }
+.journey-days details { border-top: 1px solid var(--well-line); }
+.journey-days summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px 18px;
+  cursor: pointer;
+  padding-block: 24px;
+  list-style: none;
+  scroll-margin-top: 100px;
+}
+.journey-days summary::-webkit-details-marker { display:none; }
+.journey-chevron { grid-area: 1 / 2 / 3; }
+.journey-days details[open] .journey-chevron { transform: rotate(180deg); }
+.journey-reading { max-width: 680px; padding-bottom: 36px; overflow-wrap: anywhere; }
+.web-app .journey-reading :is(p, li) {
+  margin: 0;
+  color: #443a34;
+  font-size: clamp(1.05rem, 1.45vw, 1.2rem);
+  line-height: 1.83;
+  white-space: pre-line;
+}
+.web-app .journey-reading > * + * { margin-top: 28px; }
+.journey-reading h2, .journey-reading-link span:last-of-type {
+  margin: 0 0 10px;
+  font: 400 clamp(1.55rem, 2vw, 1.85rem)/1.18 "DM Serif Display", Georgia, serif;
+}
+.web-app .journey-reading-link {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 7px 16px;
+  padding: 21px 0;
+  border-block: 1px solid var(--well-line);
+  color: var(--well-clay-dark);
+}
+.journey-reading-link span { margin: 0; }
+.journey-reading-link span:last-of-type { margin: 0; }
+.journey-reading-link svg { grid-area: 1 / 2 / 3; }
+.journey-reading-link:hover span:last-of-type { text-decoration: underline; text-underline-offset: .15em; }
+.journey-reflect { background: #e8ebde; color: #294d46; padding: clamp(20px, 3vw, 36px); }
+.journey-reflect ol { padding-left: 1.35em; }
+.journey-reflect li { padding-left: .35em; }
+.journey-reflect li::marker { color: #355e51; font-weight: 600; }
+.web-app .journey-reflect li + li { margin-top: 12px; }
+.journey-prayer { border-left: 3px solid var(--well-clay); padding-left: 22px; }
+.web-app .journey-prayer .kicker { font-family: var(--well-font-sans); }
+.web-app .journey-prayer p { font: 400 clamp(1.38rem, 2vw, 1.7rem)/1.45 "DM Serif Display", Georgia, serif; }
+.web-app .journey-next { color: var(--well-muted); font-size: 1rem; }
+@media (min-width: 961px) and (min-height: 800px) {
+  .journey-heading { position: sticky; top: 116px; }
+}
+@media (max-width: 960px) {
+  .web-app .journey-reader { grid-template-columns: 1fr; gap: 32px; max-width: 680px; margin-inline: auto; }
+}
+@media (max-width: 760px) {
+  .web-app .journey-intro { display: block; position: relative; }
+  .journey-intro .journey-landscape { position: absolute; width: 96px; right: 0; top: -19px; }
+  .web-app .journey-intro .hero-kicker { margin-bottom: 28px; }
+  .journey-intro .hero-kicker::before { display: none; }
+}
+@media print {
+  .journey-exercise-title, .journey-chevron { display: none; }
+  .journey-days details::details-content { content-visibility: visible; }
+  .web-app .journey-reader { display: block; }
+  .journey-heading { position: static; }
+  .journey-days summary { break-after: avoid; }
 }
 
-.web-journey-overview,
 .web-studio-panel {
   padding: 38px;
   border: 1px solid var(--well-line);
   background: var(--well-paper);
-}
-
-.web-journey-overview .progress-track {
-  margin-top: 34px;
-}
-
-.web-journey-overview > p {
-  font-size: 13px;
-}
-
-.web-journey-overview .primary-button {
-  margin-top: 24px;
-}
-
-.web-journey-steps {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.web-journey-steps .journey-step small a {
-  color: inherit;
-  font-weight: 650;
-  text-decoration: underline;
-  text-underline-offset: .18em;
-}
-
-.web-journey-steps .journey-step {
-  min-height: 124px;
-  padding-inline: 22px;
 }
 
 .web-today-card {

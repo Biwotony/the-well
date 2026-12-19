@@ -51,7 +51,6 @@
   .web-reader-header > div { order: 1; }
   .web-reader-header img { order: 0; }
   .web-reader-body > blockquote { margin-inline: -24px; padding-inline: 28px; }
-  .web-journey-grid { grid-template-columns: 1fr; gap: 44px; }
   .web-journey-library { grid-template-columns: 1fr; }
   .web-studio-grid { grid-template-columns: 1fr; }
   .web-submission-page { gap: 0; }
@@ -129,9 +128,6 @@
   .web-episode-nav > :last-child { justify-self: stretch; }
   .web-episode-nav .primary-button,
   .web-episode-nav .secondary-button { width: 100%; }
-  .web-journey-grid { gap: 32px; }
-  .web-journey-library > button { min-height: 0; padding: 26px 22px; }
-  .web-journey-overview,
   .web-studio-panel { padding: 26px 22px; }
   .studio-section-heading,
   .studio-content-heading,

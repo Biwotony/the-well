@@ -8,6 +8,10 @@
 - Preserve candid documentary photography, cream/charcoal/clay color, expressive serif headlines, human editorial copy, and a restrained mineral/moss journey section.
 - The story remains visually dominant. Progress and levels support the story; they must not turn the product into a gamified dashboard.
 
+## Guided journeys
+
+- Match journey titles and daily headings to the story reader’s DM Serif Display. Use Inter for prose and controls, with the same reading size, generous line spacing and cream, clay and mineral palette. Keep Scripture, reflection, practice and prayer visually distinct.
+
 ## Reading motion
 
 - Use a brief branded loading state that lasts only while content loads, a gentle entrance as sections scroll into view, and a quiet article progress line. Keep native scrolling, immediate reading access and a reduced-motion alternative. Help readers return through relevant stories and a simple practice.

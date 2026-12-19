@@ -137,6 +137,12 @@ test("journey practice completion changes the visible state", async ({ page }) =
   await expect(page.getByTestId("journey-screen")).toBeVisible();
   await page.getByRole("button", { name: /A More Generous Listening/ }).click();
   await expect(page).toHaveURL(/\/journeys\/a-more-generous-listening\?content=demo$/);
+  const readings = page.getByRole("list", { name: "Daily readings" });
+  await expect(readings.getByText("Slow down enough to see what is here.")).toBeVisible();
+  const next = readings.locator("summary").filter({ hasText: "Listen" });
+  await next.focus();
+  await page.keyboard.press("Enter");
+  await expect(readings.getByText("Make room before preparing an answer.")).toBeVisible();
   await page.getByRole("button", { name: /Mark complete/ }).click();
   await expect(page.getByRole("button", { name: /Completed for this session/ })).toBeVisible();
 });

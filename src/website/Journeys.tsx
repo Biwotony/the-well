@@ -1,6 +1,6 @@
 import { track } from "../lib/analytics";
 import { type ReactNode } from "react";
-import { ArrowLeftIcon, ArrowRightIcon, CheckCircledIcon, LightningBoltIcon } from "@radix-ui/react-icons";
+import { ArrowLeftIcon, ArrowRightIcon, CheckCircledIcon, ChevronDownIcon, LightningBoltIcon } from "@radix-ui/react-icons";
 import {
   type PublicChallenge,
   type PublicJourney,
@@ -26,9 +26,27 @@ export function WebsiteJourney({ series, error, challenges, completedChallenges,
   if (!journey) {
     return (
       <main className="web-page web-container" data-testid="journey-screen">
-        <div className="web-page-intro"><p className="kicker moss">Guided journeys</p><h1>Finding the words to talk again</h1><p>Try this exercise on your own, then choose a story to read when you’re ready.</p></div>
+        <header className="web-page-intro journey-intro">
+          <div>
+            <p className="kicker hero-kicker">Guided journeys</p>
+            <h1>Where would you like to begin?</h1>
+            <p>Choose a journey that speaks to what you’re living through. Each day offers a little time for reading, reflection and prayer.</p>
+          </div>
+          <JourneyLandscape />
+        </header>
+        {journeys.length ? (
+          <section aria-label="All journeys" className="web-journey-library">
+            {journeys.map(item => (
+              <button type="button" key={item.id} onClick={() => onNavigate({ screen: "journey", journeySlug: item.slug })}>
+                <span className="journey-meta kicker">{item.durationDays} days <ArrowRightIcon aria-hidden="true" /></span>
+                <strong>{item.title}</strong>
+                <span className="journey-summary">{item.summary}</span>
+              </button>
+            ))}
+          </section>
+        ) : error || loading ? <PublicContentEmptyState error={error} loading={loading} /> : null}
+        <h2 className="journey-exercise-title">Finding the words to talk again</h2>
         <ListeningPractice series={series} onNavigate={onNavigate} />
-        {journeys.length ? <div className="web-journey-library">{journeys.map((item) => <button key={item.id} onClick={() => onNavigate({ screen: "journey", journeySlug: item.slug })}><span><small>{item.durationDays} days</small><strong>{item.title}</strong><em>{item.summary}</em></span><ArrowRightIcon /></button>)}</div> : error || loading ? <PublicContentEmptyState error={error} loading={loading} /> : null}
       </main>
     );
   }
@@ -40,31 +58,72 @@ export function WebsiteJourney({ series, error, challenges, completedChallenges,
   return (
     <main className="web-page web-container" data-testid="journey-screen">
       <button className="web-back-button" onClick={() => onNavigate({ screen: "journey" })}><ArrowLeftIcon /> All journeys</button>
-      <div className="web-page-intro"><p className="kicker moss">{journey.durationDays} day journey</p><h1>{journey.title}</h1><p>{journey.summary}</p></div>
-      <div className="web-journey-grid">
-        <section className="web-journey-overview">
-          <div className="web-path-topline"><span>{steps?.length ?? 0} guided steps</span><strong>Progress stays private</strong></div>
-          <p>Take these steps at your own pace. Completed practices stay private for this visit and reset when you reload the page.</p>
-          {firstChallenge ? <button className="primary-button mineral-button" onClick={() => onNavigate({ screen: "practice", challengeSlug: firstChallenge.slug })}>Open the first practice <ArrowRightIcon /></button> : null}
-        </section>
-        {steps ? <ol className="web-journey-steps">{steps.map((step, index) => {
-          const reading = series.find(item => item.id === step.storySeriesId || step.description.startsWith("Read " + item.title + "."));
-          const description = step.opening ? <>
-            <span>{step.opening}</span>
-            {reading ? <span>Today’s story: <RouteLink to={storyPath(reading)} navigate={onNavigate}>{reading.title}</RouteLink></span> : null}
-            {step.scriptureReference ? <span><strong>{step.scriptureReference}</strong> {step.scriptureContext}</span> : null}
-            <span>{step.conversation}</span>
-            {step.reflectionQuestions.map(q => <span key={q}>{q}</span>)}
-            <span><strong>One small practice:</strong> {step.practice}</span>
-            <span><strong>Prayer:</strong> {step.prayer}</span>
-            <span>{step.tomorrowInvitation}</span>
-          </> : step.description;
-          return <JourneyStep key={step.id} number={String(step.stepNumber).padStart(2, "0")} title={step.title} description={description} state={step.challengeId && completedChallenges.has(step.challengeId) ? "done" : index === 0 ? "current" : "upcoming"} />;
-        })}</ol> : <p role="status">Loading the journey steps…</p>}
+      <div className="journey-reader" key={journey.id}>
+        <header className="web-page-intro journey-heading">
+          <p className="kicker hero-kicker">{journey.durationDays}-day journey</p>
+          <h1>{journey.title}</h1>
+          <p>{journey.summary}</p>
+          {firstChallenge && <>
+            <button className="primary-button mineral-button" onClick={() => onNavigate({ screen: "practice", challengeSlug: firstChallenge.slug })}>Open the first practice <ArrowRightIcon /></button>
+            <p className="web-session-note">Completed practices stay private for this visit and reset when you reload the page.</p>
+          </>}
+        </header>
+        {steps?.length ? (
+          <ol className="journey-days" aria-label="Daily readings">
+            {steps.map((step, index) => {
+              const reading = series.find(item => item.id === step.storySeriesId || step.description.startsWith("Read " + item.title + "."));
+              const done = step.challengeId && completedChallenges.has(step.challengeId);
+              return <li key={step.id}>
+                <details open={index === 0}>
+                  <summary>
+                    <span className="journey-meta kicker">
+                      Day {step.stepNumber}{step.opening && step.estimatedMinutes > 0 && ` · ${step.estimatedMinutes} min`}
+                      {done && <CheckCircledIcon aria-label="Completed" />}
+                    </span>
+                    <span className="journey-day-title">{step.title.replace(/^Day\s+\d+\s*[:–—-]\s*/i, "")}</span>
+                    <ChevronDownIcon className="journey-chevron" aria-hidden="true" />
+                  </summary>
+                  <div className="journey-reading">
+                    {step.opening ? <p>{step.opening}</p> : <p>{step.description}</p>}
+                    {reading && <RouteLink className="journey-reading-link" to={storyPath(reading)} navigate={onNavigate}>
+                      <span className="kicker">Today’s story</span>
+                      <span>{reading.title}</span><ArrowRightIcon aria-hidden="true" />
+                    </RouteLink>}
+                    {step.scriptureReference && <section><h2>{step.scriptureReference}</h2><p>{step.scriptureContext}</p></section>}
+                    {step.conversation && <p>{step.conversation}</p>}
+                    {!!step.reflectionQuestions?.length && <section className="journey-reflect">
+                      <h2>For reflection</h2>
+                      <ol>{step.reflectionQuestions.map((question,i) => <li key={i}>{question}</li>)}</ol>
+                    </section>}
+                    {step.practice && <section><h2>One small practice</h2><p>{step.practice}</p></section>}
+                    {step.prayer && <section className="journey-prayer"><h2 className="kicker">A prayer</h2><p>{step.prayer}</p></section>}
+                    {step.tomorrowInvitation && <p className="journey-next">{step.tomorrowInvitation}</p>}
+                  </div>
+                </details>
+              </li>;
+            })}
+          </ol>
+        ) : error ? <PublicContentEmptyState error={error} loading={false} /> :
+          <p role="status">{steps ? "There are no readings available yet." : "Loading the journey steps…"}</p>}
       </div>
       {firstChallenge ? <section className="web-today-card"><div><p className="kicker moss">Suggested practice · {firstChallenge.estimatedMinutes} minutes</p><h2>{firstChallenge.title}</h2><p>{firstChallenge.prompt}</p></div><button className="secondary-button" onClick={() => onComplete(firstChallenge.id)} aria-pressed={complete}>{complete ? <CheckCircledIcon /> : <LightningBoltIcon />}{complete ? "Completed for this session" : "Mark complete"}</button></section> : null}
     </main>
   );
+}
+
+function JourneyLandscape() {
+  return <svg className="journey-landscape" viewBox="0 0 360 174" fill="none" aria-hidden="true">
+    <circle cx="221" cy="67" r="44" fill="#dfa564" />
+    <path d="M56 116Q120 44 175 85T286 72L315 137H56Z" fill="#c6c6a9"/>
+    <path d="M99 130Q180 98 248 79T344 120L346 139H99Z" fill="#849a88"/>
+    <path d="M12 142Q62 67 158 111T293 126Q324 119 354 145H12Z" fill="#42695d"/>
+    <path d="M218 97Q148 111 209 117T185 145H126Q239 126 197 121T218 97Z" fill="var(--well-cream)"/>
+    <g stroke="#294d46" strokeWidth="2" strokeLinecap="round">
+      <path d="M91 62q7-2 12 4 2-8 9-10M124 40q6 0 9 5 4-6 10-6"/>
+      <path d="M57 131v-28m13 26V89m239 45V98"/>
+    </g>
+    <path d="M57 125Q43 121 57 88Q69 117 57 125M70 116Q56 107 70 68Q85 113 70 116M309 121Q296 115 309 77Q324 119 309 121" fill="#294d46"/>
+  </svg>;
 }
 
 export function WebsitePractice({ challenge, complete, onComplete, onDone }: { challenge: PublicChallenge | undefined; complete: boolean; onComplete: () => void; onDone: () => void }) {
