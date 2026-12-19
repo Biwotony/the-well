@@ -1,0 +1,11 @@
+.ohd-inbox { margin: 24px 0; padding: clamp(16px,3vw,32px); background:#faf6ee; color:#332f29; border:1px solid #ded5c7; border-radius:18px; overflow-wrap:anywhere }
+.ohd-inbox h2 { font: 2rem Georgia,serif; margin: 8px 0 16px }
+.ohd-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 }
+.ohd-inbox button { background:white; border:1px solid #b7ad9e; border-radius:24px; padding:10px 15px; color:#344c40; min-height:44px; cursor:pointer }
+.ohd-inbox button[aria-pressed=true] { background:#394e42; color:white }
+.ohd-inbox button:disabled { opacity:.55 }
+.ohd-inbox details { padding:16px 0; border-top:1px solid #ded5c7 }
+.ohd-inbox summary { cursor:pointer; font:1.2rem/1.5 Georgia,serif }
+.ohd-inbox small { display:block; font:600 .8rem/1.6 sans-serif; color:#884730 }
+.ohd-inbox textarea { width:100%; display:block; padding:12px; font:inherit; border:1px solid #b7ad9e; margin:8px 0 }
+.ohd-copy { white-space:pre-wrap; max-width:67ch; font:1.1rem/1.7 Georgia,serif; margin:18px 0 }

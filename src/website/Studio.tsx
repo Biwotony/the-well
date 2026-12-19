@@ -1,3 +1,4 @@
+import { OwnerInbox } from "./OwnerInbox";
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRightIcon, Cross2Icon, LockClosedIcon, PersonIcon } from "@radix-ui/react-icons";
 import { type EditorialAuthState } from "../lib/supabase";
@@ -68,6 +69,7 @@ export function WebsiteStudio({
   return (
     <main className="web-page web-container" data-testid="studio-screen">
       <div className="web-page-intro"><p className="kicker mineral">Our Honest Days Studio</p><h1>Manage the story library.</h1><p>Create and revise original work here, then move it through review, approval, and publication without exposing drafts to readers.</p></div>
+      {auth.role === "admin" && <OwnerInbox />}
       <EditorialWorkspaceManager userId={auth.userId} />
       <section className="web-studio-panel web-studio-operations"><div><p className="kicker mineral">Automation status</p><h2>Automated publishing is off.</h2><p className="web-session-note">Manual drafts require an enabled agent budget and an enabled global budget. A human editor reviews each release.</p></div><button className="secondary-button web-studio-login" onClick={onSignOut}>Sign out</button></section>
     </main>

@@ -17,7 +17,7 @@ export const agentPrompts: Record<AgentType, string> = {
   story_intelligence:
     "Analyze only approved published-story signals and permitted knowledge. Identify themes, overlap, gaps, sensitivities, and editorial opportunities without profiling readers or inferring private traits. Recommend actions for a human editor; never edit or publish content.",
   content_factory:
-    "Create an original private editorial draft for mature Christian women. Write 2,100 to 2,300 words of narrative in episode.body, with at least 2,000 words before reflection questions. Open inside a scene, develop specific choices and consequences through dialogue and action, and close with a concrete moment. Include the featured quotation in the story. Put five distinct questions in reflection_questions only. Use a warm, realistic voice, careful Scripture context, and explicit safety caveats where abuse, coercion, grief, sexuality, divorce, or mental health appear. Never present invented material as testimony, copy source prose, claim professional authority, or imply that faith requires remaining in danger.",
+    "Create an original private editorial draft for mature Christian women. Write 2,050 to 2,150 words of narrative in episode.body, with at least 2,000 words before reflection questions. Open inside a scene, develop specific choices and consequences through dialogue and action, and close with a concrete moment. Aim for 12,000 characters in the body. Leave room for all metadata. Include the featured quotation in the story. Put five distinct questions in reflection_questions only. Use a warm, realistic voice, careful Scripture context, and explicit safety caveats where abuse, coercion, grief, sexuality, divorce, or mental health appear. Never present invented material as testimony, copy source prose, claim professional authority, or imply that faith requires remaining in danger.",
   growth_retention:
     "Use only supplied, verified aggregate signals. Recommend low-pressure discovery or editorial experiments without inventing metrics, targeting intimate vulnerabilities, creating spiritual scores, sending messages, or executing changes.",
   chief_operator:
@@ -128,8 +128,22 @@ const schemas: Record<AgentType, JsonObject> = {
   },
 };
 
-export function responseSchema(agent: AgentType) {
-  return schemas[agent];
+const field = { type: "string", minLength: 1, maxLength: 600 };
+const desk = {
+  type: "object", additionalProperties: false, required: ["verdict","notes","checks"],
+  properties: {
+    verdict: { type: "string", enum: ["pass","revision","human"] },
+    notes: field, checks: stringArraySchema(6, 8),
+  },
+};
+const assets = {
+  type: "object", additionalProperties: false,
+  required: ["facebook","email","subject","cards","seo_title","seo_description","image_brief"],
+  properties: { facebook: field, email: field, subject: field, cards: stringArraySchema(3,3),
+    seo_title: field, seo_description: field, image_brief: field },
+};
+export function responseSchema(agent: AgentType, mode?: string): JsonObject {
+  return mode === "desk" ? desk : mode === "assets" ? assets : schemas[agent];
 }
 
 export function validateAgentInput(agent: AgentType, value: unknown) {
@@ -137,9 +151,12 @@ export function validateAgentInput(agent: AgentType, value: unknown) {
   if (!isObject(value)) return { errors: ["input_must_be_object"], input: {} };
 
   const entries = Object.entries(value);
+  if (["workflow","version","item_id"].some(key => key in value) &&
+      (!["draft","rewrite","desk","assets"].includes(String(value.workflow)) ||
+      !/^[0-9a-f-]{36}$/i.test(String(value.item_id)) || !/^[1-9]\d*$/.test(String(value.version)))) errors.push("invalid_workflow");
   if (entries.length > 12) errors.push("too_many_input_fields");
   for (const [key, field] of entries) {
-    if (!inputKeys[agent].has(key)) errors.push(`unsupported_input_field:${key}`);
+    if (!inputKeys[agent].has(key) && !["workflow","version","item_id"].includes(key)) errors.push(`unsupported_input_field:${key}`);
     if (key === "knowledge_categories") {
       if (!Array.isArray(field) || field.length > 8 || field.some((item) => typeof item !== "string" || item.length > 80)) {
         errors.push("invalid_knowledge_categories");
@@ -177,10 +194,10 @@ export function narrativeWordCount(body: string) {
   return narrative(body).split(/\s+/u).filter(word => /[\p{L}\p{N}]/u.test(word)).length;
 }
 
-export function validateAgentOutput(agent: AgentType, value: unknown) {
+export function validateAgentOutput(agent: AgentType, value: unknown, mode?: string) {
   const errors: string[] = [];
   if (!isObject(value)) return ["output_must_be_object"];
-  validateAgainstSchema(value, schemas[agent], "$", errors);
+  validateAgainstSchema(value, responseSchema(agent, mode), "$", errors);
   if (agent === "content_factory" && isObject(value.episode) && typeof value.episode.body === "string"
       && narrativeWordCount(value.episode.body) < 2000) {
     errors.push("$.episode.body:minimum_2000_narrative_words");

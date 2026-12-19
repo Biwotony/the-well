@@ -1,0 +1,44 @@
+begin;
+select set_config('request.jwt.claim.sub',(select user_id::text from public.user_roles where role='admin' limit 1),true);
+do $test$
+declare a jsonb; b jsonb; r uuid; j int; x uuid;
+begin
+ a:=public.owner_inbox('create','{"kind":"research","note":"UNAPPROVED SOURCE"}')->'items'->0;
+ if public.editorial_context('story_intelligence','{}',auth.uid())::text like '%UNAPPROVED SOURCE%' then raise exception 'source leak'; end if;
+ perform public.owner_inbox('approve',a);
+ if public.editorial_context('story_intelligence','{}',auth.uid())::text not like '%UNAPPROVED SOURCE%' then raise exception 'missing source'; end if;
+ for j in 0..2 loop
+  insert into public.agent_runs(agent,status,input,requested_by) values('content_factory','running',case when j=0 then '{}'::jsonb else jsonb_build_object('workflow','rewrite','item_id',a->>'id','version',a->>'version') end,auth.uid()) returning id into r;
+  update public.agent_runs set status='succeeded',output='{"title":"Test","episode":{"body":"Text"}}' where id=r;
+  select to_jsonb(t) into a from app_private.inbox t where run_id=r;
+  if a->>'state'<>'desk' or (a->>'retries')::int<>j then raise exception 'desk route'; end if;
+  insert into public.agent_runs(agent,status,input,requested_by) values('story_intelligence','running',jsonb_build_object('workflow','desk','item_id',a->>'id','version',a->>'version'),auth.uid()) returning id into x;
+  update public.agent_runs set status='succeeded',output='{"verdict":"revision","notes":"Fix continuity"}' where id=x;
+  select to_jsonb(t) into a from app_private.inbox t where run_id=r;
+ end loop;
+ if a->>'state'<>'archived' then raise exception 'limit'; end if;
+ perform public.owner_inbox('restore',a);
+ select to_jsonb(t) into a from app_private.inbox t where run_id=r;
+ perform public.owner_inbox('revise',a||'{"note":"One more change"}');
+ select to_jsonb(t) into a from app_private.inbox t where run_id=r;
+ insert into public.agent_runs(agent,status,input,requested_by) values('content_factory','running',jsonb_build_object('workflow','rewrite','item_id',a->>'id','version',a->>'version'),auth.uid()) returning id into r;
+ update public.agent_runs set status='succeeded',output='{"title":"Owner edit"}' where id=r;
+ if not exists(select from app_private.inbox where run_id=r and state='human' and retries=0) then raise exception 'owner trapped'; end if;
+ insert into public.agent_runs(agent,status,input,requested_by) values('content_factory','running','{}',auth.uid()) returning id into r;
+ perform public.store_content_factory_draft(r,'desk-test-'||r,'A private mock story','Only used in rollback validation of owner release.','Mock quote','{}','A private mock story','Only used in rollback validation.',repeat('word ',2200),11);
+ update public.agent_runs set status='succeeded',output='{"title":"A private mock story","episode":{"body":"word"}}' where id=r;
+ select to_jsonb(t) into a from app_private.inbox t where run_id=r;
+ perform public.editorial_context('story_intelligence',jsonb_build_object('workflow','desk','item_id',a->>'id','version',a->>'version'),auth.uid());
+ insert into public.agent_runs(agent,status,input,requested_by) values('story_intelligence','running',jsonb_build_object('workflow','desk','item_id',a->>'id','version',a->>'version'),auth.uid()) returning id into x;
+ update public.agent_runs set status='succeeded',output='{"verdict":"pass","notes":"Reviewed"}' where id=x;
+ select to_jsonb(t) into a from app_private.inbox t where run_id=r;
+ perform public.owner_inbox('approve',a);
+ begin update public.story_series set status='published' where agent_run_id=r; raise exception 'bypass'; exception when others then if sqlerrm<>'owner_inbox_release_required' then raise; end if; end;
+ select to_jsonb(t) into a from app_private.inbox t where run_id=r;
+ perform public.owner_inbox('release',a);
+ if not exists(select from public.story_episodes where agent_run_id=r and status='published') then raise exception 'release failed'; end if;
+ perform set_config('request.jwt.claim.sub',(select user_id::text from public.user_roles where role='member' limit 1),true);
+ begin perform public.owner_inbox(); raise exception 'unauthorized'; exception when others then if sqlerrm<>'owner_only' then raise; end if; end;
+end $test$;
+select app_private.weekly_snapshot();
+rollback;
