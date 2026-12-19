@@ -48,10 +48,16 @@ export function WebsiteJourney({ series, error, challenges, completedChallenges,
           {firstChallenge ? <button className="primary-button mineral-button" onClick={() => onNavigate({ screen: "practice", challengeSlug: firstChallenge.slug })}>Open the first practice <ArrowRightIcon /></button> : null}
         </section>
         {steps ? <ol className="web-journey-steps">{steps.map((step, index) => {
-          const reading = series.find(item => step.description.startsWith("Read " + item.title + "."));
-          const description = reading ? <>
-            Read <RouteLink to={storyPath(reading)} navigate={onNavigate}>{reading.title}</RouteLink>
-            {step.description.slice(5 + reading.title.length)}
+          const reading = series.find(item => item.id === step.storySeriesId || step.description.startsWith("Read " + item.title + "."));
+          const description = step.opening ? <>
+            <span>{step.opening}</span>
+            {reading ? <span>Today’s story: <RouteLink to={storyPath(reading)} navigate={onNavigate}>{reading.title}</RouteLink></span> : null}
+            {step.scriptureReference ? <span><strong>{step.scriptureReference}</strong> {step.scriptureContext}</span> : null}
+            <span>{step.conversation}</span>
+            {step.reflectionQuestions.map(q => <span key={q}>{q}</span>)}
+            <span><strong>One small practice:</strong> {step.practice}</span>
+            <span><strong>Prayer:</strong> {step.prayer}</span>
+            <span>{step.tomorrowInvitation}</span>
           </> : step.description;
           return <JourneyStep key={step.id} number={String(step.stepNumber).padStart(2, "0")} title={step.title} description={description} state={step.challengeId && completedChallenges.has(step.challengeId) ? "done" : index === 0 ? "current" : "upcoming"} />;
         })}</ol> : <p role="status">Loading the journey steps…</p>}

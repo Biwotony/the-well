@@ -27,12 +27,14 @@ test('private raw capture precedes validation, replay cannot issue a paid call',
         if(args.p_action==='recover') row.draft=args.p_data.draft
       }
       if(name==='fail_agent_run') row.status='failed'
+      if(name==='editorial_context') return {data:{published_story_inventory:{complete:true,total:1,checksum:'a'.repeat(32),items:[{id,slug:'fixture',title:'Fixture'}]}}}
+      if(name==='scheduled_agent_owner') return {data:id}
       return {data:[]}
     },
   }
   const raw='{"episode":{"body":"I said "wait" — don’t go."}}'
   globalThis.__agentHarness={
-    Deno:{serve:f=>{handler=f},env:{get:()=> 'mock'},ai:{Session:class {async run(){return []}}}},
+    Deno:{serve:f=>{handler=f},env:{get:key=>key==='AGENT_SCHEDULER_SECRET'?'s'.repeat(40):'mock'},ai:{Session:class {async run(){return []}}}},
     createClient:()=>admin,
     fetch:async(_,init)=>{
       calls++
@@ -47,6 +49,10 @@ test('private raw capture precedes validation, replay cannot issue a paid call',
   } finally {delete globalThis.__agentHarness}
   const invoke=async payload=>handler(new Request('https://test.invalid/',{method:'POST',
     headers:{authorization:'Bearer fixture','idempotency-key':'test-fixture'},body:JSON.stringify(payload)}))
+  const scheduled=await handler(new Request('https://test.invalid/',{method:'POST',
+    headers:{'x-agent-scheduler-secret':'s'.repeat(40)},
+    body:JSON.stringify({scheduled:true,agent:'content_factory',slot:'2026-12-21'})}))
+  assert.equal(scheduled.status,400)
   const request={agent:'content_factory',input:{brief:'A private test brief with dialogue and a night at the garage.'}}
   assert.equal((await (await invoke(request)).json()).error,'gateway_response_invalid_json')
   assert.deepEqual(events.slice(-3),['save','error','fail_agent_run'])

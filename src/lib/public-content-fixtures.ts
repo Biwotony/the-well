@@ -102,10 +102,10 @@ export const demoJourneys: PublicJourney[] = [
 ];
 
 export const demoJourneySteps: PublicJourneyStep[] = [
-  { id: "61111111-1111-4111-8111-111111111111", journeyId: demoJourneys[0].id, stepNumber: 1, title: "Notice", description: "Slow down enough to see what is here.", challengeId: demoChallenges[0].id },
-  { id: "62222222-2222-4222-8222-222222222222", journeyId: demoJourneys[0].id, stepNumber: 2, title: "Listen", description: "Make room before preparing an answer.", challengeId: demoChallenges[0].id },
-  { id: "63333333-3333-4333-8333-333333333333", journeyId: demoJourneys[0].id, stepNumber: 3, title: "Name", description: "Speak needs without accusation.", challengeId: demoChallenges[1].id },
-  { id: "64444444-4444-4444-8444-444444444444", journeyId: demoJourneys[0].id, stepNumber: 4, title: "Repair", description: "Return with honesty and gentleness.", challengeId: demoChallenges[1].id },
+  { id: "61111111-1111-4111-8111-111111111111", journeyId: demoJourneys[0].id, stepNumber: 1, title: "Notice", description: "Slow down enough to see what is here.", challengeId: demoChallenges[0].id, storySeriesId: null, opening: null, scriptureReference: null, scriptureContext: null, conversation: null, reflectionQuestions: [], practice: null, prayer: null, tomorrowInvitation: null, estimatedMinutes: 10 },
+  { id: "62222222-2222-4222-8222-222222222222", journeyId: demoJourneys[0].id, stepNumber: 2, title: "Listen", description: "Make room before preparing an answer.", challengeId: demoChallenges[0].id, storySeriesId: null, opening: null, scriptureReference: null, scriptureContext: null, conversation: null, reflectionQuestions: [], practice: null, prayer: null, tomorrowInvitation: null, estimatedMinutes: 10 },
+  { id: "63333333-3333-4333-8333-333333333333", journeyId: demoJourneys[0].id, stepNumber: 3, title: "Name", description: "Speak needs without accusation.", challengeId: demoChallenges[1].id, storySeriesId: null, opening: null, scriptureReference: null, scriptureContext: null, conversation: null, reflectionQuestions: [], practice: null, prayer: null, tomorrowInvitation: null, estimatedMinutes: 10 },
+  { id: "64444444-4444-4444-8444-444444444444", journeyId: demoJourneys[0].id, stepNumber: 4, title: "Repair", description: "Return with honesty and gentleness.", challengeId: demoChallenges[1].id, storySeriesId: null, opening: null, scriptureReference: null, scriptureContext: null, conversation: null, reflectionQuestions: [], practice: null, prayer: null, tomorrowInvitation: null, estimatedMinutes: 10 },
 ];
 
 export const demoPublicContentRepository: PublicContentRepository = {

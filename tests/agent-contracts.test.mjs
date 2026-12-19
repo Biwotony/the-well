@@ -58,7 +58,10 @@ test('gateway JSON parser accepts bounded formatting without weakening schema va
 test('edge functions retain fail-closed activation controls', async () => {
   const runner = await import('node:fs/promises').then(({ readFile }) => readFile(new URL('../supabase/functions/agent-runner/index.ts', import.meta.url), 'utf8'))
   const migration = await import('node:fs/promises').then(({ readFile }) => readFile(new URL('../supabase/migrations/20261111123000_secure_agent_runtime.sql', import.meta.url), 'utf8'))
-  assert.match(runner, /scheduled_agent_runs_disabled/)
+  assert.match(runner, /AGENT_SCHEDULER_SECRET/)
+  assert.match(runner, /\['chief_operator', 'story_intelligence'\]/)
+  assert.match(runner, /published_story_inventory_incomplete/)
+  assert.match(runner, /scheduled:\$\{payload\.agent\}:\$\{payload\.slot\}/)
   assert.match(runner, /pricing_not_configured/)
   assert.match(runner, /response_format:\s*\{ type: 'json_schema'/)
   assert.match(runner, /defaultEditorialCategories/)
