@@ -1,10 +1,24 @@
 begin;
 select set_config('request.jwt.claim.sub',(select user_id::text from public.user_roles where role='admin' limit 1),true);
 do $test$
-declare r uuid; s uuid; e uuid; reply jsonb; receipt jsonb; data jsonb;
+declare operation text; r uuid; s uuid; e uuid; reply jsonb; receipt jsonb; data jsonb;
 begin
  if has_function_privilege('anon','public.reader_tally(text,text)','execute')
  or has_function_privilege('authenticated','public.reader_tally(text,text)','execute') then raise exception 'untrusted counters still writable'; end if;
+
+ -- Legacy rows have an agent origin but no run ID.
+ insert into public.story_series(slug,title,summary,origin,created_by)
+ values('legacy-'||gen_random_uuid(),'Legacy story','Private story predating agent run tracking.','agent',auth.uid()) returning id into s;
+ insert into public.story_episodes(series_id,episode_number,title,excerpt,body,origin,created_by)
+ values(s,1,'Legacy episode','Private excerpt','Private draft','agent',auth.uid()) returning id into e;
+ begin
+   update public.story_series set origin='human' where id=s;
+   raise exception 'legacy series origin changed';
+ exception when others then if sqlerrm<>'immutable_agent_origin' then raise; end if; end;
+ begin
+   update public.story_episodes set origin='human' where id=e;
+   raise exception 'legacy episode origin changed';
+ exception when others then if sqlerrm<>'immutable_agent_origin' then raise; end if; end;
 
  -- A crash in the old two-step writer cannot leave a publishable series or episode.
  insert into public.agent_runs(agent,status,requested_by) values('content_factory','running',auth.uid()) returning id into r;
@@ -58,5 +72,28 @@ begin
  reply:=public.agent_response_io(r,'recover',data);
  if reply->>'duplicate' is distinct from 'true' or (select count(*) from public.story_series where agent_run_id=r)<>1 or
     not exists(select from app_private.inbox where run_id=r and state='desk') then raise exception 'bad replay'; end if;
+
+ -- A paid, otherwise valid result must survive either path with one charge and one private draft.
+ receipt:=receipt||'{"actual_cost_usd":0.0125}'::jsonb;
+ foreach operation in array array['finish','recover'] loop
+   insert into public.agent_runs(agent,status,requested_by,reserved_cost_usd)
+   values('content_factory','running',auth.uid(),0.01) returning id into r;
+   data:=data||jsonb_build_object('slug','overrun-'||r);
+   perform public.agent_response_io(r,'save',receipt);
+   if operation='recover' then
+     perform public.fail_agent_run(r,'interrupted','[]',0.0125,100,2100,1);
+   end if;
+   perform public.agent_response_io(r,operation,data);
+   if not exists(
+     select from public.agent_runs ar
+     join app_private.agent_responses a on a.run_id=ar.id
+     join app_private.inbox i on i.run_id=ar.id and i.kind='stories'
+     join public.story_series ss on ss.agent_run_id=ar.id
+     join public.story_episodes ep on ep.agent_run_id=ar.id and ep.series_id=ss.id
+     where ar.id=r and ar.status='succeeded' and ar.budget_overrun
+       and ar.actual_cost_usd=0.0125 and ar.reserved_cost_usd=0.01 and ar.model_calls=1
+       and a.parse_state='parsed' and i.state='desk' and ss.status='draft' and ep.status='draft'
+   ) then raise exception 'overrun accounting or private routing failed for %',operation; end if;
+ end loop;
 end $test$;
 rollback;

@@ -5,7 +5,7 @@ CREATE OR REPLACE FUNCTION app_private.check_owner_release()
  SET search_path TO ''
 AS $function$
 begin
- if new.agent_run_id is distinct from old.agent_run_id then raise exception 'immutable_agent_origin'; end if;
+ if new.origin is distinct from old.origin or new.agent_run_id is distinct from old.agent_run_id then raise exception 'immutable_agent_origin'; end if;
  if new.status='published' and old.status<>'published' and (old.agent_run_id is not null or old.origin='agent')
    and not exists(
      select from app_private.inbox i join public.agent_runs r on r.id=i.run_id
@@ -213,8 +213,8 @@ begin
       or (r.model_calls=1 and (r.actual_cost_usd is distinct from a.actual_cost_usd or
           r.input_tokens is distinct from a.input_tokens or r.output_tokens is distinct from a.output_tokens))
       or r.model_calls not in (0,1)
-      or a.actual_cost_usd > r.reserved_cost_usd + 0.000001 then raise exception 'recovery_disallowed'; end if;
-   -- Transactional replay, same locked run, no second reservation.
+      or a.actual_cost_usd >= 'Infinity'::numeric then raise exception 'recovery_disallowed'; end if;
+   -- complete_agent_run records the actual cost and flags overruns on both paths.
    update public.agent_runs set status='running',error_message=null,validation_errors='[]' where id=p_run;
    if r.agent='content_factory' then
      d:=p_data->'draft';
