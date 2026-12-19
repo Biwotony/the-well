@@ -329,7 +329,7 @@ function ResponseRow({run,refresh}:{run: EditorialAgentRun;refresh:()=>Promise<v
         <p>Finish reason · {saved.finish_reason ?? "unknown"} · {saved.parse_state}</p>
         {saved.parse_error && <p>{saved.parse_error}</p>}
         <pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:"24rem",overflow:"auto"}}>{saved.raw_text}</pre>
-        {run.status === "failed" && saved.finish_reason === "stop" &&
+        {(run.status === "failed" || saved.stale) && saved.finish_reason === "stop" &&
           <button type="button" className="secondary-button" disabled={busy} onClick={()=>void inspect(true)}>Re-parse · $0</button>}
       </>}
     </details>

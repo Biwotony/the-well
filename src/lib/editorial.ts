@@ -316,6 +316,7 @@ export async function publishEditorialItem(itemId: string) {
 }
 
 export type SavedResponse = {
+  stale?: boolean;
   raw_text: string;
   parse_state: string;
   parse_error: string | null;

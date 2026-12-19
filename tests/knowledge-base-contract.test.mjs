@@ -76,7 +76,10 @@ test("agent retrieval is production-only and cannot bypass draft publication", a
   assert.match(source, /allowed_policies:\s*\['production_rag'\]/);
   assert.match(source, /permitted_reference_excerpts/);
   assert.match(source, /knowledge_citations/);
-  assert.match(source, /rpc\('store_content_factory_draft'/);
+  const safety = await readFile(new URL("../supabase/migrations/20261219143000_agent_release_safety.sql", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /rpc\('store_content_factory_draft'/);
+  assert.match(source, /responseIO\(run.run_id, 'finish', \{ draft, slug, output: recordedOutput/);
+  assert.match(safety, /public\.store_content_factory_draft\([\s\S]+perform public\.complete_agent_run\(/);
   assert.match(migration, /insert into public\.story_series[\s\S]+?'draft'[\s\S]+?'agent'/i);
   assert.match(migration, /insert into public\.story_episodes[\s\S]+?'draft'[\s\S]+?'agent'/i);
   assert.doesNotMatch(source, /allowed_policies:\s*\[[^\]]*historical_rag/);

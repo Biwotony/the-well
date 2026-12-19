@@ -135,12 +135,3 @@ export async function subscribeToAuthChanges(
   });
   return () => data.subscription.unsubscribe();
 }
-
-export async function recordReaderTally(metric:string,channel:string) {
-  if (!url || !publishableKey) return;
-  await fetch(url + "/rest/v1/rpc/reader_tally", {
-    method:"POST", credentials:"omit", referrerPolicy:"no-referrer",
-    headers:{apikey:publishableKey,"content-type":"application/json"},
-    body:JSON.stringify({p_metric:metric,p_channel:channel}),
-  });
-}

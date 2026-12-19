@@ -95,12 +95,6 @@ export function watchPreference(update: () => void) {
 export function track(event: Metric) {
   if (!current || !configured() || choice !== "allow" || host[disabled]) return;
   gtag("event", event, { send_to: id, ...fields(current) });
-  if (typeof window.fetch === "function" && ["story_start","story_half","story_end_visible","read_3min","read_next","share"].includes(event)) {
-    // Anonymous counters only. Never forward the signed-in session or URL.
-    void import("./supabase").then(({ recordReaderTally }) => {
-      if (current && choice === "allow" && configured() && !host[disabled]) return recordReaderTally(event, attribution.campaign_source || "other");
-    }).catch(() => undefined);
-  }
 }
 export function visit(page: string | null, routeKey: string) {
   if (!configured() || choice !== "allow" || !page || !["home","stories","story","journey","practice"].includes(page)) {
