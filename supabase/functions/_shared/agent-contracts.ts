@@ -154,9 +154,10 @@ export function validateAgentInput(agent: AgentType, value: unknown) {
   if (["workflow","version","item_id"].some(key => key in value) &&
       (!["draft","rewrite","desk","assets"].includes(String(value.workflow)) ||
       !/^[0-9a-f-]{36}$/i.test(String(value.item_id)) || !/^[1-9]\d*$/.test(String(value.version)))) errors.push("invalid_workflow");
+  if ("orchestration_job_id" in value && !/^[0-9a-f-]{36}$/i.test(String(value.orchestration_job_id))) errors.push("invalid_orchestration_job");
   if (entries.length > 12) errors.push("too_many_input_fields");
   for (const [key, field] of entries) {
-    if (!inputKeys[agent].has(key) && !["workflow","version","item_id"].includes(key)) errors.push(`unsupported_input_field:${key}`);
+    if (!inputKeys[agent].has(key) && !["workflow","version","item_id","orchestration_job_id"].includes(key)) errors.push(`unsupported_input_field:${key}`);
     if (key === "knowledge_categories") {
       if (!Array.isArray(field) || field.length > 8 || field.some((item) => typeof item !== "string" || item.length > 80)) {
         errors.push("invalid_knowledge_categories");

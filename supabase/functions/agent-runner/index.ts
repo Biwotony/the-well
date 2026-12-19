@@ -53,28 +53,55 @@ Deno.serve(async (request) => {
   const rawBody = await request.text()
   if (new TextEncoder().encode(rawBody).byteLength > maxRequestBytes) return json({ error: 'request_too_large' }, 413, cors)
 
-  let payload: { action?: string; run_id?: string; agent?: AgentType; input?: Record<string, unknown>; scheduled?: boolean; slot?: string; idempotency_key?: string }
+  let payload: { action?: string; run_id?: string; agent?: AgentType; input?: Record<string, unknown>; scheduled?: boolean; slot?: string; orchestrate?: boolean; idempotency_key?: string }
   try { payload = JSON.parse(rawBody) } catch { return json({ error: 'invalid_json' }, 400, cors) }
 
   const scheduled = payload?.scheduled === true
   let requestedBy = ''
+  let claimedJobId = ''
+  const failClaimedJob = async (error: string) => {
+    if (claimedJobId) await admin.rpc('finish_orchestration_job', { p_job: claimedJobId, p_run: null, p_ok: false, p_error: error })
+  }
   if (scheduled) {
     const expected = Deno.env.get('AGENT_SCHEDULER_SECRET') ?? ''
     const supplied = request.headers.get('x-agent-scheduler-secret') ?? ''
     if (expected.length < 32 || !constantTimeEqual(expected, supplied)) {
       return json({ error: 'scheduler_authentication_required' }, 401, cors)
     }
+    if ('action' in payload || 'input' in payload ||
+        (!payload.orchestrate && (!payload.agent || !['chief_operator', 'story_intelligence'].includes(payload.agent) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(payload.slot ?? '')))) {
+      return json({ error: 'invalid_scheduled_request' }, 400, cors)
+    }
+    const { data: owner, error: ownerError } = await admin.rpc('scheduled_agent_owner')
+    if (ownerError || typeof owner !== 'string') return json({ error: 'scheduler_not_enabled' }, 409, cors)
+    requestedBy = owner
+    if (payload.orchestrate) {
+      if (payload.agent || payload.slot) return json({ error: 'invalid_orchestration_request' }, 400, cors)
+      const { data: job, error: jobError } = await admin.rpc('claim_orchestration_job')
+      if (jobError) return json({ error: 'orchestration_claim_failed' }, 409, cors)
+      if (!job) return json({ status: 'idle' }, 200, cors)
+      if (!job.agent) {
+        const { data: result, error: executeError } = await admin.rpc('execute_orchestration_job', { p_job: job.id })
+        if (executeError) {
+          await admin.rpc('finish_orchestration_job', { p_job: job.id, p_run: null, p_ok: false, p_error: 'orchestration_step_failed' })
+          return json({ job_id: job.id, transition: job.transition, error: 'orchestration_step_failed' }, 409, cors)
+        }
+        return json({ job_id: job.id, transition: job.transition, status: 'succeeded', result }, 200, cors)
+      }
+      claimedJobId = job.id
+      payload.agent = job.agent
+      payload.input = job.input
+      payload.idempotency_key = job.idempotency_key
+    } else {
     if (!payload.agent || !['chief_operator', 'story_intelligence'].includes(payload.agent) ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(payload.slot ?? '') || 'action' in payload || 'input' in payload) {
+        !/^\d{4}-\d{2}-\d{2}$/.test(payload.slot ?? '')) {
       return json({ error: 'invalid_scheduled_request' }, 400, cors)
     }
     const slotTime = Date.parse(`${payload.slot}T00:00:00Z`)
     if (!Number.isFinite(slotTime) || slotTime > Date.now() + 86_400_000 || slotTime < Date.now() - 8 * 86_400_000) {
       return json({ error: 'invalid_schedule_slot' }, 400, cors)
     }
-    const { data: owner, error: ownerError } = await admin.rpc('scheduled_agent_owner')
-    if (ownerError || typeof owner !== 'string') return json({ error: 'scheduler_not_enabled' }, 409, cors)
-    requestedBy = owner
     payload.input = payload.agent === 'chief_operator'
       ? { objective: 'Produce the weekly owner health report from verified server-side system facts, including costs, failures, security concerns, priorities and limitations.',
           system_snapshot: { source: 'server_weekly_snapshot', schedule_slot: payload.slot },
@@ -82,6 +109,7 @@ Deno.serve(async (request) => {
       : { brief: 'Using the complete published story inventory in editorial context, identify catalogue-wide themes, overlap risks, sensitivities and the strongest next story gap for couples. Recommend one concrete brief for owner approval, and state the inventory total and checksum in limitations so completeness can be audited.',
           knowledge_query: 'Christian marriage honest conversation repair trust tenderness',
           constraints: 'Private Owner Inbox recommendation only. Do not draft or publish a story, and do not treat the inventory summaries as testimonies or counselling.' }
+    }
   } else {
     const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
     if (!token) return json({ error: 'authentication_required' }, 401, cors)
@@ -140,34 +168,34 @@ Deno.serve(async (request) => {
     }
   }
 
-  if (!payload.agent || !allowedAgents.has(payload.agent)) return json({ error: 'invalid_agent' }, 400, cors)
+  if (!payload.agent || !allowedAgents.has(payload.agent)) { await failClaimedJob('invalid_agent'); return json({ error: 'invalid_agent' }, 400, cors) }
   const validatedInput = validateAgentInput(payload.agent, payload.input ?? {})
-  if (validatedInput.errors.length) return json({ error: 'invalid_agent_input', details: validatedInput.errors }, 400, cors)
+  if (validatedInput.errors.length) { await failClaimedJob('invalid_agent_input'); return json({ error: 'invalid_agent_input', details: validatedInput.errors }, 400, cors) }
 
   const { data: budget, error: budgetError } = await admin
     .from('agent_budgets')
     .select('enabled,daily_limit_usd,max_input_tokens,max_output_tokens,max_model_calls')
     .eq('agent', payload.agent)
     .single()
-  if (budgetError || !budget) return json({ error: 'agent_budget_unavailable' }, 503, cors)
-  if (!budget.enabled) return json({ error: 'agent_disabled' }, 409, cors)
+  if (budgetError || !budget) { await failClaimedJob('agent_budget_unavailable'); return json({ error: 'agent_budget_unavailable' }, 503, cors) }
+  if (!budget.enabled) { await failClaimedJob('agent_disabled'); return json({ error: 'agent_disabled' }, 409, cors) }
 
   const mode = validatedInput.input.workflow as string | undefined
   const {data: context, error: contextError} = await admin.rpc('editorial_context', {
     p_agent: payload.agent, p_input: validatedInput.input, p_user: requestedBy,
   })
-  if (contextError || !context) return json({error: 'refresh_editorial_context'}, 409, cors)
+  if (contextError || !context) { await failClaimedJob('refresh_editorial_context'); return json({error: 'refresh_editorial_context'}, 409, cors) }
   if (['story_intelligence','content_factory','growth_retention'].includes(payload.agent) &&
       !completeInventory(context.published_story_inventory)) {
-    return json({ error: 'published_story_inventory_incomplete' }, 409, cors)
+    await failClaimedJob('published_story_inventory_incomplete'); return json({ error: 'published_story_inventory_incomplete' }, 409, cors)
   }
   const gatewayKey = Deno.env.get('AI_GATEWAY_API_KEY')
-  if (!gatewayKey) return json({ error: 'ai_provider_not_configured' }, 503, cors)
+  if (!gatewayKey) { await failClaimedJob('ai_provider_not_configured'); return json({ error: 'ai_provider_not_configured' }, 503, cors) }
   const route = routeFor(payload.agent)
-  if (!route || !(route.input > 0 && route.output > 0)) return json({ error: 'pricing_not_configured' }, 503, cors)
+  if (!route || !(route.input > 0 && route.output > 0)) { await failClaimedJob('pricing_not_configured'); return json({ error: 'pricing_not_configured' }, 503, cors) }
   const { model } = route
 
-  const idempotencyKey = scheduled ? `scheduled:${payload.agent}:${payload.slot}` : request.headers.get('idempotency-key') ?? payload.idempotency_key ?? ''
+  const idempotencyKey = scheduled && payload.orchestrate ? payload.idempotency_key ?? '' : scheduled ? `scheduled:${payload.agent}:${payload.slot}` : request.headers.get('idempotency-key') ?? payload.idempotency_key ?? ''
   const fingerprint = await sha256(stableStringify({ agent: payload.agent, input: validatedInput.input, model, scheduled, slot: scheduled ? payload.slot : null }))
   const reservedCost = tokenCost(route, Number(budget.max_input_tokens), Number(budget.max_output_tokens), Number(budget.max_model_calls))
   const { data: reserved, error: reserveError } = await admin.rpc('reserve_agent_run', {
@@ -183,11 +211,12 @@ Deno.serve(async (request) => {
 
   if (reserveError || !reserved?.[0]) {
     const code = databaseErrorCode(reserveError?.message)
+    await failClaimedJob(code)
     return json({ error: code }, ['agent_daily_budget_exhausted', 'global_daily_budget_exhausted'].includes(code) ? 429 : 409, cors)
   }
 
   const run = reserved[0] as { run_id: string; run_status: string; duplicate: boolean }
-  if (run.duplicate) return json({ run_id: run.run_id, status: run.run_status, duplicate: true }, 202, cors)
+  if (run.duplicate) { if (claimedJobId) await admin.rpc('finish_orchestration_job', { p_job: claimedJobId, p_run: run.run_id, p_ok: true }); return json({ run_id: run.run_id, status: run.run_status, duplicate: true }, 202, cors) }
 
   let accumulatedCostUsd = 0
   let accumulatedInputTokens: number | null = null
@@ -280,6 +309,7 @@ Deno.serve(async (request) => {
       const slug = `${safeSlug(draft.title, 'generated-draft')}-${run.run_id.slice(0, 8)}`
       // A single database transaction creates the story, routes it and settles the run.
       const result = await responseIO(run.run_id, 'finish', { draft, slug, output: recordedOutput })
+      if (payload.orchestrate) await admin.rpc('finish_orchestration_job', { p_job: validatedInput.input.orchestration_job_id, p_run: run.run_id, p_ok: true })
       return json({ run_id: run.run_id, status: 'succeeded', ...result, output: recordedOutput }, 200, cors)
     }
 
@@ -297,6 +327,7 @@ Deno.serve(async (request) => {
 
     await responseIO(run.run_id, 'parsed').catch(() => console.warn('parse_marker_pending', { run_id: run.run_id }))
     console.info('agent_run_succeeded', { run_id: run.run_id, agent: payload.agent, input_tokens: inputTokens, output_tokens: outputTokens })
+    if (payload.orchestrate) await admin.rpc('finish_orchestration_job', { p_job: validatedInput.input.orchestration_job_id, p_run: run.run_id, p_ok: true })
     return json({ run_id: run.run_id, status: 'succeeded', draft: null, output: recordedOutput }, 200, cors)
   } catch (cause) {
     const failure = cause instanceof SafeAgentError ? cause : new SafeAgentError('agent_run_failed')
@@ -314,6 +345,7 @@ Deno.serve(async (request) => {
     } catch {
       console.error('agent_run_cleanup_failed', { run_id: run.run_id, agent: payload.agent })
     }
+    if (payload.orchestrate) await admin.rpc('finish_orchestration_job', { p_job: validatedInput.input.orchestration_job_id, p_run: run.run_id, p_ok: false, p_error: failure.code })
     console.warn('agent_run_failed', { run_id: run.run_id, agent: payload.agent, error: failure.code })
     return json({ run_id: run.run_id, error: failure.code, details: failure.details }, 502, cors)
   }
