@@ -50,20 +50,47 @@ Deno.serve(async (request) => {
   if (!supabaseUrl || !serviceRoleKey) return json({ error: 'server_configuration_missing' }, 500, cors)
 
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } })
-  const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
-  if (!token) return json({ error: 'authentication_required' }, 401, cors)
-  const { data: authData, error: authError } = await admin.auth.getUser(token)
-  if (authError || !authData.user) return json({ error: 'invalid_session' }, 401, cors)
-
-  const requestedBy = authData.user.id
-  const { data: role, error: roleError } = await admin.from('user_roles').select('role').eq('user_id', requestedBy).single()
-  if (roleError || !role || !['editor', 'admin'].includes(role.role)) return json({ error: 'editor_role_required' }, 403, cors)
-
   const rawBody = await request.text()
   if (new TextEncoder().encode(rawBody).byteLength > maxRequestBytes) return json({ error: 'request_too_large' }, 413, cors)
 
-  let payload: { action?: string; run_id?: string; agent?: AgentType; input?: Record<string, unknown>; scheduled?: boolean; idempotency_key?: string }
+  let payload: { action?: string; run_id?: string; agent?: AgentType; input?: Record<string, unknown>; scheduled?: boolean; slot?: string; idempotency_key?: string }
   try { payload = JSON.parse(rawBody) } catch { return json({ error: 'invalid_json' }, 400, cors) }
+
+  const scheduled = payload?.scheduled === true
+  let requestedBy = ''
+  if (scheduled) {
+    const expected = Deno.env.get('AGENT_SCHEDULER_SECRET') ?? ''
+    const supplied = request.headers.get('x-agent-scheduler-secret') ?? ''
+    if (expected.length < 32 || !constantTimeEqual(expected, supplied)) {
+      return json({ error: 'scheduler_authentication_required' }, 401, cors)
+    }
+    if (!payload.agent || !['chief_operator', 'story_intelligence'].includes(payload.agent) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(payload.slot ?? '') || 'action' in payload || 'input' in payload) {
+      return json({ error: 'invalid_scheduled_request' }, 400, cors)
+    }
+    const slotTime = Date.parse(`${payload.slot}T00:00:00Z`)
+    if (!Number.isFinite(slotTime) || slotTime > Date.now() + 86_400_000 || slotTime < Date.now() - 8 * 86_400_000) {
+      return json({ error: 'invalid_schedule_slot' }, 400, cors)
+    }
+    const { data: owner, error: ownerError } = await admin.rpc('scheduled_agent_owner')
+    if (ownerError || typeof owner !== 'string') return json({ error: 'scheduler_not_enabled' }, 409, cors)
+    requestedBy = owner
+    payload.input = payload.agent === 'chief_operator'
+      ? { objective: 'Produce the weekly owner health report from verified server-side system facts, including costs, failures, security concerns, priorities and limitations.',
+          system_snapshot: { source: 'server_weekly_snapshot', schedule_slot: payload.slot },
+          constraints: 'Private Owner Inbox report only. Never publish, send, deploy, change permissions or direct another agent.' }
+      : { brief: 'Using the complete published story inventory in editorial context, identify catalogue-wide themes, overlap risks, sensitivities and the strongest next story gap for couples. Recommend one concrete brief for owner approval, and state the inventory total and checksum in limitations so completeness can be audited.',
+          knowledge_query: 'Christian marriage honest conversation repair trust tenderness',
+          constraints: 'Private Owner Inbox recommendation only. Do not draft or publish a story, and do not treat the inventory summaries as testimonies or counselling.' }
+  } else {
+    const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
+    if (!token) return json({ error: 'authentication_required' }, 401, cors)
+    const { data: authData, error: authError } = await admin.auth.getUser(token)
+    if (authError || !authData.user) return json({ error: 'invalid_session' }, 401, cors)
+    requestedBy = authData.user.id
+    const { data: role, error: roleError } = await admin.from('user_roles').select('role').eq('user_id', requestedBy).single()
+    if (roleError || !role || !['editor', 'admin'].includes(role.role)) return json({ error: 'editor_role_required' }, 403, cors)
+  }
 
   const responseIO = async (id: string, action: string, data: Record<string, unknown> = {}) => {
     const result = await admin.rpc('agent_response_io', { p_run: id, p_action: action, p_data: data })
@@ -113,7 +140,6 @@ Deno.serve(async (request) => {
     }
   }
 
-  if (payload.scheduled) return json({ error: 'scheduled_agent_runs_disabled' }, 409, cors)
   if (!payload.agent || !allowedAgents.has(payload.agent)) return json({ error: 'invalid_agent' }, 400, cors)
   const validatedInput = validateAgentInput(payload.agent, payload.input ?? {})
   if (validatedInput.errors.length) return json({ error: 'invalid_agent_input', details: validatedInput.errors }, 400, cors)
@@ -131,14 +157,18 @@ Deno.serve(async (request) => {
     p_agent: payload.agent, p_input: validatedInput.input, p_user: requestedBy,
   })
   if (contextError || !context) return json({error: 'refresh_editorial_context'}, 409, cors)
+  if (['story_intelligence','content_factory','growth_retention'].includes(payload.agent) &&
+      !completeInventory(context.published_story_inventory)) {
+    return json({ error: 'published_story_inventory_incomplete' }, 409, cors)
+  }
   const gatewayKey = Deno.env.get('AI_GATEWAY_API_KEY')
   if (!gatewayKey) return json({ error: 'ai_provider_not_configured' }, 503, cors)
   const route = routeFor(payload.agent)
   if (!route || !(route.input > 0 && route.output > 0)) return json({ error: 'pricing_not_configured' }, 503, cors)
   const { model } = route
 
-  const idempotencyKey = request.headers.get('idempotency-key') ?? payload.idempotency_key ?? ''
-  const fingerprint = await sha256(stableStringify({ agent: payload.agent, input: validatedInput.input, model }))
+  const idempotencyKey = scheduled ? `scheduled:${payload.agent}:${payload.slot}` : request.headers.get('idempotency-key') ?? payload.idempotency_key ?? ''
+  const fingerprint = await sha256(stableStringify({ agent: payload.agent, input: validatedInput.input, model, scheduled, slot: scheduled ? payload.slot : null }))
   const reservedCost = tokenCost(route, Number(budget.max_input_tokens), Number(budget.max_output_tokens), Number(budget.max_model_calls))
   const { data: reserved, error: reserveError } = await admin.rpc('reserve_agent_run', {
     p_agent: payload.agent,
@@ -148,7 +178,7 @@ Deno.serve(async (request) => {
     p_idempotency_key: idempotencyKey,
     p_request_fingerprint: fingerprint,
     p_reserved_cost_usd: reservedCost,
-    p_scheduled: false,
+    p_scheduled: scheduled,
   })
 
   if (reserveError || !reserved?.[0]) {
@@ -342,7 +372,7 @@ function corsHeaders(request: Request) {
   const allowed = origin === productionOrigin || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)
   return {
     'access-control-allow-origin': allowed ? origin : productionOrigin,
-    'access-control-allow-headers': 'authorization, content-type, idempotency-key, apikey, x-client-info',
+    'access-control-allow-headers': 'authorization, content-type, idempotency-key, apikey, x-client-info, x-agent-scheduler-secret',
     'access-control-allow-methods': 'POST, OPTIONS',
     'access-control-max-age': '600',
     'vary': 'Origin',
@@ -384,4 +414,25 @@ async function sha256(value: string) {
 
 async function opaqueReportingId(userId: string) {
   return (await sha256(`reporting:${userId}`)).slice(0, 32)
+}
+
+
+function constantTimeEqual(expected: string, supplied: string) {
+  const a = new TextEncoder().encode(expected)
+  const b = new TextEncoder().encode(supplied)
+  let difference = a.length ^ b.length
+  for (let i = 0; i < Math.max(a.length, b.length); i++) difference |= (a[i] ?? 0) ^ (b[i] ?? 0)
+  return difference === 0
+}
+
+function completeInventory(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const inventory = value as Record<string, unknown>
+  return inventory.complete === true && Number.isInteger(inventory.total) &&
+    Array.isArray(inventory.items) && inventory.items.length === inventory.total &&
+    typeof inventory.checksum === 'string' && /^[0-9a-f]{32}$/.test(inventory.checksum) &&
+    inventory.items.every((item) => item && typeof item === 'object' &&
+      typeof (item as Record<string, unknown>).id === 'string' &&
+      typeof (item as Record<string, unknown>).slug === 'string' &&
+      typeof (item as Record<string, unknown>).title === 'string')
 }

@@ -52,4 +52,4 @@ Activation history:
 2. The owner approved a Gateway model, verified prices, and isolated Content Factory trials.
 3. All four manual agents were approved behind the combined `$0.60` daily ceiling.
 4. The free-credit-eligible `openai/gpt-4.1-nano` route replaced the rejected Claude route on 2026-11-18; the verified Content Factory run cost `$0.000520` and stored only private drafts.
-5. Recurring schedules and automatic publication remain out of scope.
+5. See `docs/SCHEDULED-AGENTS.md` for the disabled-by-default weekly Story Intelligence and Chief Operator foundation. Automatic publication and external distribution remain outside that foundation.
