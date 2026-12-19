@@ -6,6 +6,8 @@ create table if not exists app_private.agent_scheduler_config (
   singleton boolean primary key default true check (singleton),
   enabled boolean not null default false,
   owner_user_id uuid references auth.users(id),
+  orchestration_enabled boolean not null default false,
+  kill_switch boolean not null default true,
   updated_at timestamptz not null default now()
 );
 insert into app_private.agent_scheduler_config(singleton) values(true) on conflict do nothing;
@@ -110,7 +112,10 @@ declare
   global_budget app_private.agent_global_budget%rowtype;
   agent_spend numeric := 0; global_spend numeric := 0; created_id uuid;
 begin
-  if p_scheduled and p_agent not in ('chief_operator','story_intelligence') then
+  if p_scheduled and p_agent not in ('chief_operator','story_intelligence') and not (
+    coalesce(p_input->>'orchestration_job_id','') ~ '^[0-9a-f-]{36}$' and exists(
+      select from app_private.agent_scheduler_config c where c.singleton and c.enabled
+        and c.orchestration_enabled and not c.kill_switch)) then
     raise exception 'scheduled_agent_not_allowed';
   end if;
   if p_scheduled and not exists(
