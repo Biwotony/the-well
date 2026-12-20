@@ -177,8 +177,10 @@ Deno.serve(async (request) => {
   // growth_retention agent is the closest public-facing drafting path, so
   // its free-text fields pass the deterministic reply guardrails before any
   // budget reservation, editorial context load, or model call. Classified
-  // probing (or a direct AI-involvement question) returns the exact
-  // hard-coded wording and never reaches the model. This path has no
+  // probing returns the exact hard-coded wording and never reaches the
+  // model, while a genuine AI-involvement question returns silence with an
+  // owner_notification flag (logged here without message text) so Tony can
+  // take over. This path has no
   // conversation key, so it is stateless here; a future Page reply service
   // must persist ReplyGuardrailState per conversation/user via
   // evaluateReplyGuardrailWithStore to get 1 -> 2 -> 3 -> silence.
@@ -188,10 +190,14 @@ Deno.serve(async (request) => {
       if (typeof text !== 'string') continue
       const guardrail = evaluateReplyGuardrail(text)
       if (guardrail.action !== 'allow') {
+        if (guardrail.ownerNotification) {
+          console.warn('reply_guardrail_owner_notification', { category: guardrail.category })
+        }
         return json({
           status: 'guardrail_fallback',
           category: guardrail.category,
           reply: guardrail.reply,
+          owner_notification: guardrail.ownerNotification,
           stage: guardrail.nextState.stage,
         }, 200, cors)
       }

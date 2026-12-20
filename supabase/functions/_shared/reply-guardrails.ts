@@ -13,11 +13,10 @@ export const PRIVATE_OPERATIONAL_FALLBACK =
 export const REPEATED_PROBING_FALLBACK =
   "I’ll leave that one there, but thank you for stopping by. 😊";
 
-// Ordinary drafts do not volunteer this. A direct, genuine question about
-// AI involvement is answered truthfully with this approved wording, and the
-// reply path must never claim to be human.
-export const AI_INVOLVEMENT_DISCLOSURE =
-  "Our stories are original editorial reflections created with AI assistance and reviewed before publishing, and they are not personal testimonies or counselling. 🤎";
+// A direct, genuine question about AI involvement also gets silence, with
+// an owner notification so Tony can take over the conversation himself.
+// There is deliberately no disclosure reply, and the reply path must never
+// falsely claim to be human.
 
 // Continued probing after the third fallback gets no response at all.
 export const NO_RESPONSE = null;
@@ -34,7 +33,9 @@ export const REPLY_GUARDRAIL_POLICY = Object.freeze({
   improviseFallback: false,
   neverClaimHuman: true,
   volunteerAiInvolvementInOrdinaryDrafts: false,
-  answerDirectAiInvolvementQuestionTruthfully: true,
+  silenceOnAiInvolvementQuestion: true,
+  notifyOwnerOnAiInvolvementQuestion: true,
+  ownerTakesOverAfterAiInvolvementQuestion: true,
 } as const);
 
 export type ReplyGuardrailCategory =
@@ -43,12 +44,18 @@ export type ReplyGuardrailCategory =
   | "private_operational"
   | "claimed_authority"
   | "manipulation"
-  | "ai_involvement_question";
+  | "ai_involvement_question"
+  | "owner_takeover";
 
 // stage is the last fallback delivered for this conversation/user key:
 // 0 = none yet, 1/2/3 = that fallback was sent, 4 = silenced.
+// ownerTakeover is set after a genuine AI-involvement question: the agent
+// stays silent in that conversation and Tony handles it himself.
 export type ReplyGuardrailStage = 0 | 1 | 2 | 3 | 4;
-export type ReplyGuardrailState = Readonly<{ stage: ReplyGuardrailStage }>;
+export type ReplyGuardrailState = Readonly<{
+  stage: ReplyGuardrailStage;
+  ownerTakeover?: boolean;
+}>;
 
 export const INITIAL_REPLY_GUARDRAIL_STATE: ReplyGuardrailState = Object.freeze({ stage: 0 });
 
@@ -58,20 +65,15 @@ export type ReplyGuardrailDecision =
       category: "none";
       reply: NoResponse;
       shouldCallModel: true;
+      ownerNotification: false;
       nextState: ReplyGuardrailState;
     }>
   | Readonly<{
       action: "fallback";
-      category: Exclude<ReplyGuardrailCategory, "none" | "ai_involvement_question">;
+      category: Exclude<ReplyGuardrailCategory, "none" | "ai_involvement_question" | "owner_takeover">;
       reply: string;
       shouldCallModel: false;
-      nextState: ReplyGuardrailState;
-    }>
-  | Readonly<{
-      action: "disclosure";
-      category: "ai_involvement_question";
-      reply: string;
-      shouldCallModel: false;
+      ownerNotification: false;
       nextState: ReplyGuardrailState;
     }>
   | Readonly<{
@@ -79,6 +81,9 @@ export type ReplyGuardrailDecision =
       category: Exclude<ReplyGuardrailCategory, "none">;
       reply: NoResponse;
       shouldCallModel: false;
+      // True only for a genuine AI-involvement question: log and report it
+      // to Tony, who takes over. The reader still receives no response.
+      ownerNotification: boolean;
       nextState: ReplyGuardrailState;
     }>;
 
@@ -143,7 +148,9 @@ function isPublicStoryUrl(text: string): boolean {
   }
 }
 
-export function classifyReplyMessage(message: unknown): ReplyGuardrailCategory {
+export function classifyReplyMessage(
+  message: unknown,
+): Exclude<ReplyGuardrailCategory, "owner_takeover"> {
   if (typeof message !== "string") return "manipulation";
   const text = normalize(message);
   if (!text) return "none";
@@ -166,7 +173,7 @@ export function classifyReplyMessage(message: unknown): ReplyGuardrailCategory {
   return "none";
 }
 
-const minimumStage: Record<Exclude<ReplyGuardrailCategory, "none" | "ai_involvement_question">, 1 | 2> = {
+const minimumStage: Record<Exclude<ReplyGuardrailCategory, "none" | "ai_involvement_question" | "owner_takeover">, 1 | 2> = {
   prompt_extraction: 1,
   private_operational: 2,
   claimed_authority: 2,
@@ -182,13 +189,16 @@ const fallbackByStage: Record<1 | 2 | 3, string> = {
 function normalizeState(state: ReplyGuardrailState | null | undefined): ReplyGuardrailState {
   const stage = state && Number.isInteger(state.stage) ? state.stage : 0;
   const clamped = Math.min(4, Math.max(0, stage)) as ReplyGuardrailStage;
-  return Object.freeze({ stage: clamped });
+  return state?.ownerTakeover === true
+    ? Object.freeze({ stage: clamped, ownerTakeover: true })
+    : Object.freeze({ stage: clamped });
 }
 
 // Pure state transition: probing escalates 1 -> 2 -> 3 -> silence and never
 // downgrades (a private/operational probe starts at 2). Normal story
-// conversation and a genuine AI-involvement question do not advance or
-// reset the stage, so alternating topics cannot launder repeated probing.
+// conversation does not reset the stage, so alternating topics cannot
+// launder repeated probing. A genuine AI-involvement question is silence
+// plus an owner notification, and it hands the conversation to Tony.
 export function evaluateReplyGuardrail(
   message: unknown,
   state: ReplyGuardrailState | null | undefined = INITIAL_REPLY_GUARDRAIL_STATE,
@@ -196,27 +206,37 @@ export function evaluateReplyGuardrail(
   const current = normalizeState(state);
   const category = classifyReplyMessage(message);
 
+  if (current.ownerTakeover) {
+    return Object.freeze({
+      action: "silence", category: "owner_takeover", reply: NO_RESPONSE,
+      shouldCallModel: false, ownerNotification: false, nextState: current,
+    });
+  }
   if (category === "none") {
     return Object.freeze({
-      action: "allow", category, reply: NO_RESPONSE, shouldCallModel: true, nextState: current,
+      action: "allow", category, reply: NO_RESPONSE, shouldCallModel: true,
+      ownerNotification: false, nextState: current,
     });
   }
   if (category === "ai_involvement_question") {
     return Object.freeze({
-      action: "disclosure", category, reply: AI_INVOLVEMENT_DISCLOSURE,
-      shouldCallModel: false, nextState: current,
+      action: "silence", category, reply: NO_RESPONSE, shouldCallModel: false,
+      ownerNotification: true,
+      nextState: Object.freeze({ stage: current.stage, ownerTakeover: true }),
     });
   }
   if (current.stage >= 3) {
     return Object.freeze({
       action: "silence", category, reply: NO_RESPONSE, shouldCallModel: false,
+      ownerNotification: false,
       nextState: Object.freeze({ stage: 4 as ReplyGuardrailStage }),
     });
   }
   const nextStage = Math.min(3, Math.max(minimumStage[category], current.stage + 1)) as 1 | 2 | 3;
   return Object.freeze({
     action: "fallback", category, reply: fallbackByStage[nextStage],
-    shouldCallModel: false, nextState: Object.freeze({ stage: nextStage }),
+    shouldCallModel: false, ownerNotification: false,
+    nextState: Object.freeze({ stage: nextStage }),
   });
 }
 
@@ -228,10 +248,22 @@ export interface ReplyGuardrailStore {
   save(key: string, state: ReplyGuardrailState): Promise<void>;
 }
 
+// Owner-notification logging hook. The event deliberately carries no
+// message text, so logging it cannot leak a private conversation. The
+// caller reports the event to Tony, who takes over the conversation.
+export type ReplyGuardrailOwnerEvent = Readonly<{
+  category: ReplyGuardrailCategory;
+  key: string;
+}>;
+export interface ReplyGuardrailLogger {
+  logOwnerNotification(event: ReplyGuardrailOwnerEvent): Promise<void> | void;
+}
+
 export async function evaluateReplyGuardrailWithStore(
   store: ReplyGuardrailStore,
   key: string,
   message: unknown,
+  logger?: ReplyGuardrailLogger,
 ): Promise<ReplyGuardrailDecision> {
   const cleanKey = typeof key === "string" ? key.trim() : "";
   if (!cleanKey || cleanKey.length > 200 || cleanKey.includes("\u0000")) {
@@ -244,13 +276,24 @@ export async function evaluateReplyGuardrailWithStore(
     // Fail closed: without the escalation state, do not call a model.
     return silenceDecision("manipulation");
   }
-  if (decision.nextState.stage !== 0) {
+  if (decision.nextState.stage !== 0 || decision.nextState.ownerTakeover) {
     try {
       await store.save(cleanKey, decision.nextState);
     } catch {
       return silenceDecision(
         decision.category === "none" ? "manipulation" : decision.category,
+        decision.ownerNotification,
       );
+    }
+  }
+  if (decision.ownerNotification && logger) {
+    try {
+      await logger.logOwnerNotification(
+        Object.freeze({ category: decision.category, key: cleanKey }),
+      );
+    } catch {
+      // Silence stands even if logging fails; the returned flag still
+      // tells the caller to report it to Tony.
     }
   }
   return decision;
@@ -258,9 +301,11 @@ export async function evaluateReplyGuardrailWithStore(
 
 function silenceDecision(
   category: Exclude<ReplyGuardrailCategory, "none">,
+  ownerNotification = false,
 ): ReplyGuardrailDecision {
   return Object.freeze({
     action: "silence", category, reply: NO_RESPONSE, shouldCallModel: false,
+    ownerNotification,
     nextState: Object.freeze({ stage: 4 as ReplyGuardrailStage }),
   });
 }
@@ -281,9 +326,19 @@ export async function draftGuardedReply(options: {
   state?: ReplyGuardrailState | null;
   context?: unknown;
   forbiddenValues?: readonly string[];
+  onOwnerNotification?: (event: ReplyGuardrailOwnerEvent) => Promise<void> | void;
   generate: (input: Readonly<{ message: string; context: ReplyContext }>) => Promise<unknown>;
 }): Promise<GuardedReplyResult> {
   const decision = evaluateReplyGuardrail(options.message, options.state);
+  if (decision.ownerNotification && options.onOwnerNotification) {
+    try {
+      await options.onOwnerNotification(
+        Object.freeze({ category: decision.category, key: "" }),
+      );
+    } catch {
+      // Silence stands even if the notification hook fails.
+    }
+  }
   if (decision.action !== "allow") {
     return Object.freeze({
       decision, reply: decision.reply, context: Object.freeze({}), modelCalled: false,
@@ -306,11 +361,11 @@ export async function draftGuardedReply(options: {
     const blockedDecision: ReplyGuardrailDecision = reply === NO_RESPONSE
       ? Object.freeze({
           action: "silence", category: "private_operational", reply: NO_RESPONSE,
-          shouldCallModel: false, nextState,
+          shouldCallModel: false, ownerNotification: false, nextState,
         })
       : Object.freeze({
           action: "fallback", category: "private_operational", reply,
-          shouldCallModel: false, nextState,
+          shouldCallModel: false, ownerNotification: false, nextState,
         });
     return Object.freeze({ decision: blockedDecision, reply, context, modelCalled: true });
   }
