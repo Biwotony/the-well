@@ -1,5 +1,11 @@
 // Retire only the original shared photos. A new Studio cover takes precedence.
 const sharedPhotos = new Map<string, string>([
+  ["the-bad-side-of-the-bed", "/assets/the-well/stories/intimacy-after-distance.jpg"],
+  ["please-hold-for-the-bride", "/assets/the-well/stories/grace-and-boundaries.jpg"],
+  ["the-spare-half-of-a-table", "/assets/the-well/stories/the-sunday-i-sat-down.jpg"],
+  ["the-weather-at-number-six", "/assets/the-well/stories/the-apology-after-school.jpg"],
+  ["a-good-shirt-for-wednesday", "/assets/the-well/stories/the-daughter-who-always-says-yes.jpg"],
+  ["the-long-way-to-the-car", "/assets/the-well/stories/one-seat-by-the-window.jpg"],
   ["when-your-husband-keeps-saying-no", "/assets/the-well/stories/intimacy-after-distance.jpg"],
   ["the-daughter-who-always-says-yes", "/assets/the-well/stories/grace-and-boundaries.jpg"],
   ["the-list-on-the-fridge", "/assets/the-well/stories/conflict-repair.jpg"],
@@ -138,7 +144,7 @@ export function createSupabasePublicContentRepository(client: SupabaseClient): P
     const rows = new Map<string, StorySeriesRow>();
     let cursor: string | undefined;
     for (;;) {
-      let query = client.from("story_series")
+      let query = client.from("reader_series")
         .select("id,slug,title,summary,featured_quote,cover_url,sensitive_topics,published_at")
         .eq("status", "published")
         .lte("published_at", visibleAt)

@@ -740,9 +740,9 @@ function ResponsiveWebsite({
   const allowChoice = !demoMode && configured() && !["studio", "submission", "missing"].includes(screen);
   useEffect(() => watchPreference(() => setConsent(preference())), []);
   useLayoutEffect(() => {
-    const ready = screen === "home" || screen === "stories" || (route.screen === "journey" && (!route.journeySlug || selectedJourney)) || (selectedEpisode && !selectedEpisode.locked) || selectedChallenge;
+    const ready = screen === "home" || screen === "stories" || (route.screen === "journey" && (!route.journeySlug || (selectedJourney && stepsByJourney[selectedJourney.id]?.length))) || (selectedEpisode && !selectedEpisode.locked) || selectedChallenge;
     visit(allowChoice && ready ? screen : null, websiteRoutePath(route));
-  }, [allowChoice, consent, route, screen, selectedEpisode, selectedJourney, selectedChallenge]);
+  }, [allowChoice, consent, route, stepsByJourney, screen, selectedEpisode, selectedJourney, selectedChallenge]);
 
   useEffect(() => {
     const robots = document.querySelector('meta[name="robots"]');
@@ -763,9 +763,11 @@ function ResponsiveWebsite({
     };
     const canonical = `https://ourhonestdays.com${websiteRoutePath(route)}`;
     const description = screen === "about" ? "Original fiction and grounded Christian reflections on marriage, grief, caregiving and starting again." : screen === "privacy" ? "How we handle reading privacy, email and optional analytics." : selectedSeries?.summary ?? selectedJourney?.summary ?? selectedChallenge?.prompt ?? (screen === "journey"
-      ? "Try a five-minute listening practice and two readings about difficult conversations."
+      ? "Find a guided journey through marriage, family, grief or a fresh start, with daily stories, Scripture, reflection and prayer."
       : "Read Christian stories about relationships, grief, forgiveness and beginning again, with space to reflect in private.");
-    const image = selectedSeries ? cover(selectedSeries) : content.catalog.series[0] ? cover(content.catalog.series[0]) : defaultImage;
+    const first = selectedJourney && stepsByJourney[selectedJourney.id]?.[0];
+    const related = first && content.catalog.series.find(s=>s.id===first.storySeriesId);
+    const image = related ? cover(related) : selectedSeries ? cover(selectedSeries) : content.catalog.series[0] ? cover(content.catalog.series[0]) : defaultImage;
     document.querySelector('meta[name="description"]')?.setAttribute("content", description);
     document.querySelector('meta[property="og:description"]')?.setAttribute("content", description);
     document.querySelector('meta[property="og:image"]')?.setAttribute("content", new URL(image, canonical).href);
@@ -774,7 +776,7 @@ function ResponsiveWebsite({
     document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute("href", canonical);
     document.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.setAttribute("content", names[screen]);
     document.querySelector<HTMLMetaElement>('meta[property="og:url"]')?.setAttribute("content", canonical);
-  }, [content.catalog.series, demoMode, route, screen, selectedChallenge, selectedEpisode, selectedJourney, selectedSeries]);
+  }, [content.catalog.series, demoMode, route, screen, selectedChallenge, selectedEpisode, selectedJourney, selectedSeries, stepsByJourney]);
 
   return (
     <div className="web-app">

@@ -38,6 +38,7 @@ export function OwnerInbox(){
           {brief:action==="desk"?"Review the submitted story in isolation against the editorial checks.":action==="rewrite"?"Revise the supplied draft following the review notes. Retain the story title and voice.":"Write an original story from the approved assignment and recommended angle.",knowledge_query:item?.title})};
         const idempotency_key=crypto.randomUUID();
         const result=await client.functions.invoke("agent-runner",{body:{agent,input,idempotency_key}});
+        if(result.data?.status==="guardrail_fallback") throw new Error("Held for owner review. No message was sent and no model was called.");
         if(result.error||result.data?.status!=="succeeded") throw new Error("Run did not complete. Check the budget and recent runs before retrying.");
       }
       const result=await client.rpc("owner_inbox",{p_action:paid?"read":action,p_data:{kind,id:item?.id,version:item?.version,note}});
@@ -84,7 +85,7 @@ export function OwnerInbox(){
         {i.state==="desk"&&button("desk","Independent review · paid",i)}
         {story&&["owner_revision","ai_revision"].includes(i.state)&&button("rewrite","Revise draft · paid",i)}
         {i.state==="owner_revision"&&["research","assets","campaigns"].includes(i.kind)&&button("resubmit","Replace and resubmit",i)}
-        {["pending","human"].includes(i.state)&&button("approve","Approve",i)}
+        {i.payload.type!=="guardrail_hold"&&["pending","human"].includes(i.state)&&button("approve","Approve",i)}
         {approved&&i.kind==="briefs"&&button("draft","Create draft · paid",i)}
         {story&&(approved||i.state==="released")&&button("assets","Prepare assets · paid",i)}
         {story&&approved&&button("release","Publish story",i)}

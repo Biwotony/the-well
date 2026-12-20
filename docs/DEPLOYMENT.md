@@ -17,7 +17,7 @@ Cloudflare Pages project `our-honest-days` auto-deploys the `main` branch.
 
 The apex domain serves the site. The `www` hostname redirects to the apex with a 301 while preserving the path and query string. DNS is managed in Cloudflare, DNSSEC is enabled, and the Spacemail MX, SPF, DKIM, DMARC and autodiscover records must be preserved during any DNS work.
 
-Cloudflare Pages Production and Preview environments contain `NODE_VERSION`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Only browser-safe publishable credentials belong in `VITE_` variables. Never add a Supabase secret or service-role key to the web build.
+Cloudflare Pages Production and Preview environments contain `NODE_VERSION`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. The GA4 stream ID comes from .env.production and tracking requires consent. Only browser-safe publishable credentials belong in `VITE_` variables. Never add a Supabase secret or service-role key to the web build.
 
 Netlify has been removed from the deployment path and its configuration file has been deleted. Do not recreate a Netlify copy for previews or production.
 
@@ -47,8 +47,6 @@ Current UTC schedules are:
 | Job | Schedule |
 | --- | --- |
 | Autonomous orchestration | Mondays at 06:45 |
-| Story Intelligence | Mondays at 07:00 |
-| Chief Operator | Mondays at 07:30 |
 | Orchestration queue processing | Every 15 minutes |
 
 Outputs stop in the Owner Approval Inbox. The kill switches are `app_private.kill_autonomous_orchestration()` and `app_private.disable_agent_schedules()`. See [Scheduled agents](SCHEDULED-AGENTS.md) and [Autonomous orchestration](AUTONOMOUS-ORCHESTRATION.md) for operational detail.
