@@ -33,18 +33,34 @@ is not claimed.
 Every enqueue, claim, route, transition, failure and kill-switch action writes
 an append-only orchestration event. Decisions and outcomes also write deduped
 editorial-memory lessons. Existing per-agent and global budgets, one-active-run
-rule, reservation accounting and unknown-cost holds remain authoritative.
-Paid jobs are not automatically retried after failure.
+rule and unknown-cost holds remain authoritative, and no budget total changes.
+Reservations are estimates from the server-built prompt size plus a
+per-workflow expected output, with the gateway call capped per workflow, so a
+brief and the Editorial Desk review that follows it can both fit inside the
+Story Intelligence limit on the same day. Scheduled brief generation may draw
+at most half of that limit, and a scheduled draft at most three quarters of
+the Content Factory limit, which reserves the remainder for Editorial Desk
+and rewrite work. Desk and rewrite jobs are also claimed before new
+generation. A job blocked only by a daily budget is deferred to the next UTC
+budget window without consuming an attempt, up to seven deferrals, instead
+of failing. Transient and output-format failures requeue with backoff while
+the three-attempt bound remains, a job whose executor disappears is recovered
+after twenty minutes, and a duplicate execution is only marked successful
+when its prior run actually succeeded.
 
 ## Enable and stop
 
 Apply migrations, deploy agent-runner, configure the scheduler owner and
 secrets as in `SCHEDULED-AGENTS.md`, enable pg_cron/pg_net/Vault, then call
-`app_private.enable_autonomous_orchestration()` once. This also enables the
-original weekly Story/Chief schedules; orchestration jobs are idempotent by
-week and item version.
+`app_private.enable_autonomous_orchestration()` once. Orchestration is the
+single weekly entry point: enabling it schedules only the orchestration
+entry and processor and removes the standalone Story Intelligence and Chief
+Operator weekly jobs, and standalone dispatch or reservation is refused
+while it is enabled, so weekly work cannot be bought twice.
 
 Emergency stop: `app_private.kill_autonomous_orchestration()`. It sets the
-kill switch, disables orchestration, cancels queued jobs and unschedules the
-orchestration cron jobs. A model call already in flight cannot be recalled,
-but no new reservation can start after the switch is set.
+kill switch, disables orchestration and the scheduler, cancels queued and
+deferred jobs, and unschedules the orchestration, processor and standalone
+cron jobs. `app_private.disable_agent_schedules()` stops the same doors
+without cancelling waiting work. A model call already reserved cannot be
+recalled, but no new claim or reservation can start after either is set.
