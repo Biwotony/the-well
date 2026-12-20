@@ -36,7 +36,7 @@ test('content factory structured output requires a complete private draft', () =
   assert.deepEqual(validateAgentOutput('content_factory', assembled), [])
   assert.ok(assembled.episode.body.startsWith(scenes.opening))
   assert.ok(assembled.episode.body.endsWith(scenes.closing))
-  assert.ok(contentFactoryDraft(assembled).episodeBody.includes(scenes.closing + '\\n\\nReflection questions'))
+  assert.ok(contentFactoryDraft(assembled).episodeBody.includes(scenes.closing + '\n\nReflection questions'))
   assert.throws(() => assembleStory(valid), /missing_scenes/)
   assert.deepEqual(assembleStory(valid, true), valid)
   for (const key of wire.required) {
