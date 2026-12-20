@@ -79,7 +79,7 @@ test('private raw capture precedes validation, replay cannot issue a paid call',
     summary: 'A mature couple learns to speak honestly while keeping safety, respect, and faith in view.',
     featured_quote: 'Honesty became gentler when neither person had to disappear.',
     sensitive_topics: ['marital conflict'],
-    episode: { title: 'What they were trying to protect', excerpt: 'After years of avoiding one subject, they begin with a smaller and more honest question.', body: 'One day '.repeat(1000), reading_minutes: 10 },
+    episode: { title: 'What they were trying to protect', excerpt: 'After years of avoiding one subject, they begin with a smaller and more honest question.', body: 'One day. '.repeat(1000), reading_minutes: 10 },
     reflection_questions: ['What would help this conversation feel safer?', 'What truth can be spoken without accusation?'],
     scripture_references: [{ reference: 'James 1:19', rationale: 'The passage frames listening and restraint without demanding silence.' }],
     editorial_notes: ['Confirm the Scripture context during human review.'],
@@ -100,7 +100,11 @@ test('private raw capture precedes validation, replay cannot issue a paid call',
   // private draft and routes it to the Owner Inbox Editorial Desk. The SQL
   // half of that routing is proved in supabase/tests/agent_reliability.sql.
   reason='stop'
-  gatewayContent='Draft follows:\n```json\n'+JSON.stringify(validStory)+'\n```'
+  const wireBody=Object.fromEntries(['closing','opening','development','turn','bridge'].map(key=>[key,'One day. '.repeat(205)+key+'.']))
+  const wireStory={...validStory,episode:{...validStory.episode,body:wireBody}}
+  gatewayContent=JSON.stringify({...wireStory,episode:{...wireStory.episode,body:{...wireBody,closing:wireBody.closing+' He reached for'}}})
+  assert.equal((await (await invoke(request)).json()).error,'gateway_response_schema_invalid')
+  gatewayContent='Draft follows:\n```json\n'+JSON.stringify(wireStory)+'\n```'
   const callsBefore=calls
   const completed=await invoke(request)
   assert.equal(completed.status,200)

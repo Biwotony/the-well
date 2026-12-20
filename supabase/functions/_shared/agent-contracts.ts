@@ -17,7 +17,7 @@ export const agentPrompts: Record<AgentType, string> = {
   story_intelligence:
     "Analyze only approved published-story signals and permitted knowledge. Identify themes, overlap, gaps, sensitivities, and editorial opportunities without profiling readers or inferring private traits. Recommend actions for a human editor; never edit or publish content.",
   content_factory:
-    "Create an original private editorial draft for mature Christian women. Write 2,050 to 2,150 words of narrative in episode.body, with at least 2,000 words before reflection questions. Open inside a scene, develop specific choices and consequences through dialogue and action, and close with a concrete moment. Aim for 12,000 characters in the body. Leave room for all metadata. Include the featured quotation in the story. Put five distinct questions in reflection_questions only. Use a warm, realistic voice, careful Scripture context, and explicit safety caveats where abuse, coercion, grief, sexuality, divorce, or mental health appear. Never present invented material as testimony, copy source prose, claim professional authority, or imply that faith requires remaining in danger.",
+    "Create an original private editorial draft for mature Christian women. Write a complete 2,100–2,250 word story in five connected scenes of 420–450 words each. Write the closing scene FIRST. Resolve the central choice through a specific action and a full final sentence. Then supply opening, development, turn and bridge in reading order, leading naturally into that exact ending. Each scene must end on a complete sentence with terminal punctuation. Use plain text with blank lines between paragraphs, no HTML, Markdown, decorative Unicode lettering, headings, recaps, cliffhangers or placeholders. Keep metadata concise. Include the featured quotation in the story. Put five distinct questions in reflection_questions only. Use a warm, realistic voice, careful Scripture context, and explicit safety caveats where abuse, coercion, grief, sexuality, divorce, or mental health appear. Never present invented material as testimony, copy source prose, claim professional authority, or imply that faith requires remaining in danger.",
   growth_retention:
     "Use only supplied, verified aggregate signals. Recommend low-pressure discovery or editorial experiments without inventing metrics, targeting intimate vulnerabilities, creating spiritual scores, sending messages, or executing changes.",
   chief_operator:
@@ -130,9 +130,10 @@ const schemas: Record<AgentType, JsonObject> = {
 
 const field = { type: "string", minLength: 1, maxLength: 600 };
 const desk = {
-  type: "object", additionalProperties: false, required: ["verdict","notes","checks"],
+  type: "object", additionalProperties: false, required: ["verdict","notes","checks","ending"],
   properties: {
     verdict: { type: "string", enum: ["pass","revision","human"] },
+    ending: { type: "string", enum: ["complete", "unfinished", "uncertain"] },
     notes: field, checks: stringArraySchema(6, 8),
   },
 };
@@ -144,6 +145,49 @@ const assets = {
 };
 export function responseSchema(agent: AgentType, mode?: string): JsonObject {
   return mode === "desk" ? desk : mode === "assets" ? assets : schemas[agent];
+}
+
+// Write the resolution first on the wire. Keep the existing single-body
+// contract for stored drafts, validation, editorial review and old responses.
+const sceneOrder = ["opening","development","turn","bridge","closing"] as const;
+const scene = { type: "string", minLength: 900, maxLength: 3000 };
+const wireScenes = ["closing", ...sceneOrder.slice(0,4)];
+
+export function generationSchema(agent: AgentType, mode?: string): JsonObject {
+  const schema = responseSchema(agent, mode);
+  if (schema !== schemas.content_factory) return schema;
+  const props = schema.properties as Record<string,JsonObject>;
+  const episode = props.episode;
+  return { ...schema, properties: { ...props, episode: { ...episode,
+    properties: { ...(episode.properties as JsonObject), body: {
+      type: "object", additionalProperties: false, required: wireScenes,
+      properties: Object.fromEntries(wireScenes.map(key => [key, scene])),
+    } },
+  } } };
+}
+
+function finished(text: string) {
+  const end = text.trim().replace(/["'”’»)\]]+$/u, "").trimEnd();
+  return !/<\/?[a-z][^>]*>|[\u{1D400}-\u{1D7FF}]|^\s*#{1,6}\s|\*\*/imu.test(text) &&
+    /[.!?]$/u.test(end) && !/\.{2,}$/.test(end) &&
+    !/\b(?:to be continued|insert ending|ending goes here|tbd)\b/i.test(text) &&
+    !/^\s*(?:#{1,6}\s*)?reflection questions\s*:?\s*$/im.test(text);
+}
+
+export function assembleStory(output: JsonObject, legacy = false): JsonObject {
+  const episode = output.episode;
+  if (!isObject(episode)) throw new Error("missing_episode");
+  if (legacy && typeof episode.body === "string") return output;
+  const body = episode.body;
+  if (!isObject(body) || Object.keys(body).length !== sceneOrder.length) throw new Error("missing_scenes");
+  const parts = sceneOrder.map(key => {
+    const part = body[key];
+    if (typeof part !== "string" || part.trim().length < scene.minLength ||
+        part.length > scene.maxLength || !finished(part)) throw new Error("unfinished_" + key);
+    return part.trim();
+  });
+  if (new Set(parts).size !== parts.length) throw new Error("repeated_scene");
+  return { ...output, episode: { ...episode, body: parts.join("\n\n") } };
 }
 
 export function validateAgentInput(agent: AgentType, value: unknown) {
@@ -208,6 +252,10 @@ export function validateAgentOutput(agent: AgentType, value: unknown, mode?: str
       && narrativeWordCount(value.episode.body) < 2000) {
     errors.push("$.episode.body:minimum_2000_narrative_words");
   }
+  if (agent === "content_factory" && isObject(value.episode) && typeof value.episode.body === "string"
+      && !finished(value.episode.body)) errors.push("$.episode.body:unfinished_story");
+  if (mode === "desk" && value.verdict === "pass" && value.ending !== "complete")
+    errors.push("$.ending:cannot_pass_incomplete_story");
   return errors;
 }
 

@@ -1,7 +1,7 @@
 import { reservation, routeFor, tokenCost, tokenPlan } from '../supabase/functions/_shared/agent-models.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { allowedAgents, contentFactoryDraft, narrativeWordCount, validateAgentInput, validateAgentOutput } from '../supabase/functions/_shared/agent-contracts.ts'
+import { assembleStory, generationSchema, allowedAgents, contentFactoryDraft, narrativeWordCount, validateAgentInput, validateAgentOutput } from '../supabase/functions/_shared/agent-contracts.ts'
 import { extractCompletionText, parseGatewayJson, parseCompletion } from '../supabase/functions/_shared/gateway-json.ts'
 
 test('all four agent contracts are present', () => {
@@ -20,7 +20,7 @@ test('content factory structured output requires a complete private draft', () =
     summary: 'A mature couple learns to speak honestly while keeping safety, respect, and faith in view.',
     featured_quote: 'Honesty became gentler when neither person had to disappear.',
     sensitive_topics: ['marital conflict'],
-    episode: { title: 'What they were trying to protect', excerpt: 'After years of avoiding one subject, they begin with a smaller and more honest question.', body: 'One day '.repeat(1000), reading_minutes: 10 },
+    episode: { title: 'What they were trying to protect', excerpt: 'After years of avoiding one subject, they begin with a smaller and more honest question.', body: 'One day. '.repeat(1000), reading_minutes: 10 },
     reflection_questions: ['What would help this conversation feel safer?', 'What truth can be spoken without accusation?'],
     scripture_references: [{ reference: 'James 1:19', rationale: 'The passage frames listening and restraint without demanding silence.' }],
     editorial_notes: ['Confirm the Scripture context during human review.'],
@@ -28,6 +28,27 @@ test('content factory structured output requires a complete private draft', () =
     limitations: ['This is an original editorial draft, not testimony or professional advice.'],
   }
   assert.deepEqual(validateAgentOutput('content_factory', valid), [])
+  const wire = generationSchema('content_factory').properties.episode.properties.body
+  assert.equal(Object.keys(wire.properties)[0], 'closing')
+  const scenes = Object.fromEntries(wire.required.map(key => [key, ('One day. '.repeat(208) + key + '.”')]))
+  const story = body => ({ ...valid, episode: { ...valid.episode, body } })
+  const assembled = assembleStory(story(scenes))
+  assert.deepEqual(validateAgentOutput('content_factory', assembled), [])
+  assert.ok(assembled.episode.body.startsWith(scenes.opening))
+  assert.ok(assembled.episode.body.endsWith(scenes.closing))
+  assert.ok(contentFactoryDraft(assembled).episodeBody.includes(scenes.closing + '\n\nReflection questions'))
+  assert.throws(() => assembleStory(valid), /missing_scenes/)
+  assert.deepEqual(assembleStory(valid, true), valid)
+  for (const key of wire.required) {
+    for (const suffix of ['a look over', 'to be continued.', '…', 'wait...', '<font>inline</font>.']) {
+      assert.throws(() => assembleStory(story({...scenes, [key]: scenes[key] + suffix})), /unfinished/)
+    }
+  }
+  assert.throws(() => assembleStory(story({...scenes, closing: scenes.opening})), /repeated_scene/)
+  assert.ok(validateAgentOutput('content_factory',story('One day '.repeat(1251))).includes('$.episode.body:unfinished_story'))
+  const review = {verdict:'pass', notes:'Read the ending.', checks:Array(7).fill('pass'), ending:'unfinished'}
+  assert.ok(validateAgentOutput('story_intelligence',review,'desk').includes('$.ending:cannot_pass_incomplete_story'))
+  assert.deepEqual(validateAgentOutput('story_intelligence',{...review, ending:'complete'},'desk'), [])
   const short = 'story '.repeat(1999) + ' — ...\n\nReflection questions\n\n1. Will this count?'
   assert.equal(narrativeWordCount(short), 1999)
   assert.ok(validateAgentOutput('content_factory', { ...valid, episode: { ...valid.episode, body: short } })
