@@ -12,6 +12,7 @@
     "test:runtime": "playwright test",
     "test:sites": "pnpm build && node scripts/prepare-sites-build.mjs && node --test tests/sites-worker.test.mjs",
     "test:agents": "node --test tests/agent-contracts.test.mjs tests/agent-response.test.mjs tests/reply-guardrails.test.mjs && node scripts/validate-agent-evals.mjs",
+    "test:db": "bash scripts/ci-db-tests.sh",
     "kb:embed-local": "node knowledge-base/scripts/embed-local.mjs",
     "test": "pnpm run test:security && pnpm run test:runtime",
     "predev": "node scripts/check-mobile-runtime.mjs",
