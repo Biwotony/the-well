@@ -82,6 +82,17 @@ begin
     if sqlerrm<>'orchestration_single_entry_active' then raise; end if;
   end;
 
+  -- Exercise the real weekly insert twice, including the ON CONFLICT path.
+  for n in 1..2 loop
+    perform app_private.enqueue_orchestration('analytics_snapshot',null,null,null,
+      'test:snapshot:'||gen_random_uuid(),jsonb_build_object('slot','2026-01-05'));
+    job:=public.claim_orchestration_job();
+    if job->>'transition' is distinct from 'analytics_snapshot' then raise exception 'missing snapshot job'; end if;
+    perform public.execute_orchestration_job((job->>'id')::uuid);
+  end loop;
+  if (select count(*) from app_private.analytics_snapshots where slot='2026-01-05' and checksum=md5(metrics::text))<>1
+    then raise exception 'expected one weekly snapshot'; end if;
+
   -- Budget exhaustion defers to the next window without consuming an
   -- attempt, and the deferred job is not claimable early.
   perform app_private.enqueue_orchestration('growth',null,'growth_retention',null,
