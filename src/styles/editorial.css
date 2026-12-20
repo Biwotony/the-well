@@ -224,3 +224,15 @@
   .web-app .web-tab-bar a { padding-inline: 2px; font-size: .72rem; }
   .web-dialog-content { width: calc(100% - 24px); padding: 26px 18px 20px; }
 }
+
+/* The manuscript keeps the reader's typography from draft to publication. */
+.web-app .web-reader-body > p,
+.web-app .web-reader-body .story-teaser p,
+.web-app .web-reader-body .reflection-list,
+.web-app .web-studio-workspace .studio-story-text,
+.web-app .studio-editor-overlay textarea.studio-story-text {
+  font: 400 clamp(1.05rem, 1.45vw, 1.2rem)/1.83 var(--well-font-sans);
+  letter-spacing: normal;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}

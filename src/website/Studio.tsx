@@ -68,15 +68,14 @@ export function WebsiteStudio({
 
   return (
     <main className="web-page web-container" data-testid="studio-screen">
-      <div className="web-page-intro"><p className="kicker mineral">Our Honest Days Studio</p><h1>Manage the story library.</h1><p>Create and revise original work here, then move it through review, approval, and publication without exposing drafts to readers.</p></div>
-      {auth.role === "admin" && <OwnerInbox />}
-      <EditorialWorkspaceManager userId={auth.userId} />
-      <section className="web-studio-panel web-studio-operations"><div><p className="kicker mineral">Automation status</p><h2>Automated publishing is off.</h2><p className="web-session-note">Manual drafts require an enabled agent budget and an enabled global budget. A human editor reviews each release.</p></div><button className="secondary-button web-studio-login" onClick={onSignOut}>Sign out</button></section>
+      <div className="studio-mast"><div><p className="kicker mineral">Our Honest Days</p><h1>Editorial Studio</h1></div>
+        <button type="button" className="secondary-button" onClick={onSignOut}>Sign out</button></div>
+      <EditorialWorkspaceManager key={auth.userId} userId={auth.userId} owner={auth.role==="admin"} />
     </main>
   );
 }
 
-type StudioTab = "stories" | "journeys" | "practices" | "history";
+type StudioTab = "overview" | "inbox" | "agents" | "stories" | "journeys" | "practices" | "history";
 type StudioForm =
   | { kind: "series"; item?: EditorialSeries }
   | { kind: "episode"; item?: EditorialEpisode; parentId?: string }
@@ -84,9 +83,12 @@ type StudioForm =
   | { kind: "step"; item?: EditorialJourneyStep; parentId?: string }
   | { kind: "challenge"; item?: EditorialChallenge };
 
-function EditorialWorkspaceManager({ userId }: { userId: string }) {
+function EditorialWorkspaceManager({ userId, owner }: { userId: string; owner:boolean }) {
   const [workspace, setWorkspace] = useState<EditorialWorkspace | null>(null);
-  const [tab, setTab] = useState<StudioTab>("stories");
+  const [tab, setTab] = useState<StudioTab>(owner?"overview":"stories");
+  const [revision,setRevision]=useState(0);
+  const reload=async()=>{await refresh();setRevision(n=>n+1);};
+  const navigate=(next:StudioTab)=>{setTab(next);setMessage("");};
   const [form, setForm] = useState<StudioForm | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -134,14 +136,32 @@ function EditorialWorkspaceManager({ userId }: { userId: string }) {
 
   return (
     <section className="web-studio-workspace" aria-busy={busy}>
-      <div className="web-studio-tabs" role="tablist" aria-label="Editorial content types">
-        {(["stories", "journeys", "practices", "history"] as StudioTab[]).map((item) => <button key={item} role="tab" aria-selected={tab === item} className={tab === item ? "active" : ""} onClick={() => { setTab(item); setForm(null); }}>{item === "practices" ? "Practices" : item[0].toUpperCase() + item.slice(1)}</button>)}
-      </div>
+      <nav className="web-studio-tabs" aria-label="Studio sections">
+        {([...(owner?["overview","inbox"]:[]),"stories","journeys","practices","agents","history"] as StudioTab[]).map(item=>
+          <button type="button" key={item} aria-current={tab===item?"page":undefined} className={tab===item?"active":""} onClick={()=>navigate(item)}>{item[0].toUpperCase()+item.slice(1)}</button>)}
+      </nav>
+      <div className="studio-sync"><span>Publishing and sending require your approval.</span>
+        <button type="button" className="web-text-button" disabled={busy} onClick={()=>void reload()}>Refresh data</button></div>
+      {owner&&<div hidden={tab!=="overview"&&tab!=="inbox"}><OwnerInbox overview={tab==="overview"} openInbox={()=>navigate("inbox")} openAgents={()=>navigate("agents")} refreshWorkspace={refresh} revision={revision}/></div>}
+      {workspace&&tab==="overview"&&<section aria-label="Agent activity" className="studio-activity">
+        <h2>Latest agent activity</h2>
+        {(Object.keys(agentNames) as EditorialAgentRun["agent"][]).map(agent=>{
+          const run=workspace.agentRuns.find(r=>r.agent===agent);
+          return <div key={agent} className="studio-run">
+            <div><strong>{agentNames[agent]}</strong><small>{workspace.enabledAgents.includes(agent)?"Enabled":"Paused or unavailable"}</small></div>
+            <div><span className={"studio-run-"+(run?.status??"idle")}>{run?.status==="succeeded"?"Completed":run?.status==="failed"?"Failed attempt":run?.status??"No recent run"}</span>
+            {run&&<small>{new Date(run.createdAt).toLocaleString()}</small>}</div>
+            <span>{run?.actualCostUsd!=null?"$"+run.actualCostUsd.toFixed(6):run?"Cost pending":"—"}</span>
+          </div>
+        })}
+        <button type="button" className="web-text-button" onClick={()=>navigate("agents")}>View run details and controls →</button>
+      </section>}
+      {workspace&&<div hidden={tab!=="agents"}><AgentDesk workspace={workspace} refresh={reload} /></div>}
       {message ? <p className="studio-message" role="status">{message}</p> : null}
       {error ? <p className="form-message studio-error" role="alert">{error} <button type="button" className="web-text-button" onClick={() => void refresh()}>Try again</button></p> : null}
 
       {workspace && tab === "stories" ? <div className="web-studio-section">
-        <AgentDesk workspace={workspace} refresh={refresh} />
+
         <StudioSectionHeading title="Stories and episodes" description="Draft privately, review carefully, and publish each series and episode through the database gate." action="New story" onAction={() => setForm({ kind: "series" })} />
         {workspace.series.length === 0 ? <StudioEmpty text="No stories have been created yet." /> : workspace.series.map((series) => <article className="studio-content-card" key={series.id}>
           <div className="studio-content-heading"><div><span className={`status ${series.status === "published" ? "published" : series.status === "in_review" ? "review" : "draft"}`}>{statusLabel(series.status)}</span><h3>{series.title}</h3><p>{series.summary}</p></div><LifecycleControls busy={busy} entity="story_series" id={series.id} status={series.status} onTransition={transition} /></div>
@@ -202,7 +222,7 @@ function StudioEditorForm({ form, onCancel, onSaved, userId, workspace }: { form
   const [error, setError] = useState("");
   const title = `${form.item ? "Edit" : "Create"} ${form.kind === "series" ? "story" : form.kind === "challenge" ? "practice" : form.kind}`;
   const field = (name: string, label: string, options: { min?: number; type?: string; placeholder?: string; required?: boolean } = {}) => <label>{label}<input required={options.required ?? true} min={options.min} minLength={options.type === "number" ? undefined : options.min} type={options.type ?? "text"} value={values[name] ?? ""} placeholder={options.placeholder} onChange={(event) => setValues((current) => ({ ...current, [name]: event.target.value }))} /></label>;
-  const area = (name: string, label: string, minLength = 1, required = true) => <label>{label}<textarea required={required} minLength={minLength} value={values[name] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [name]: event.target.value }))} /></label>;
+  const area = (name: string, label: string, minLength = 1, required = true) => <label>{label}<textarea className={name==="body"?"studio-story-text":undefined} required={required} minLength={minLength} value={values[name] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [name]: event.target.value }))} /></label>;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -273,6 +293,7 @@ function AgentDesk({workspace, refresh}: {workspace: EditorialWorkspace; refresh
     finally { await refresh(); setBusy(false); }
   }
   return <section className="studio-agent-control" aria-busy={busy}>
+    <details className="studio-agent-launch"><summary>Start a private run · paid</summary>
     <div><p className="kicker mineral">Human-supervised assistance</p><h2>{label}</h2></div>
     <div className="studio-agent-actions" role="group" aria-label="Select an agent" style={{flexWrap:"wrap"}}>
       {(Object.keys(agentNames) as Agent[]).map(key =>
@@ -293,8 +314,8 @@ function AgentDesk({workspace, refresh}: {workspace: EditorialWorkspace; refresh
         {busy ? "Running…" : agent === "content_factory" ? "Create private draft" : "Run " + label}</button>
       <span>{workspace.enabledAgents.includes(agent) ? "Each new run uses budget. Enter at least 40 characters. Nothing publishes automatically." : "Manual generation is paused."}</span>
     </div>
-    {note && <p role="status">{note}</p>}
-    <details className="studio-agent-runs"><summary>Recent agent runs</summary>
+    {note && <p role="status">{note}</p>}</details>
+    <details open className="studio-agent-runs"><summary>Recent agent runs</summary>
       <ol>{workspace.agentRuns.map(run => <ResponseRow key={run.id} run={run} refresh={refresh} />)}</ol>
     </details>
   </section>;
@@ -328,7 +349,7 @@ function ResponseRow({run,refresh}:{run: EditorialAgentRun;refresh:()=>Promise<v
       {saved && <>
         <p>Finish reason · {saved.finish_reason ?? "unknown"} · {saved.parse_state}</p>
         {saved.parse_error && <p>{saved.parse_error}</p>}
-        <pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:"24rem",overflow:"auto"}}>{saved.raw_text}</pre>
+        <pre className="studio-story-text" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:"24rem",overflow:"auto"}}>{saved.raw_text}</pre>
         {(run.status === "failed" || saved.stale) && saved.finish_reason === "stop" &&
           <button type="button" className="secondary-button" disabled={busy} onClick={()=>void inspect(true)}>Re-parse · $0</button>}
       </>}
