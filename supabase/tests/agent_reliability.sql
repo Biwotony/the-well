@@ -90,7 +90,7 @@ begin
     if job->>'transition' is distinct from 'analytics_snapshot' then raise exception 'missing snapshot job'; end if;
     perform public.execute_orchestration_job((job->>'id')::uuid);
   end loop;
-  if (select count(*) from app_private.analytics_snapshots where slot='2026-01-05')<>1
+  if (select count(*) from app_private.analytics_snapshots where slot='2026-01-05' and checksum=md5(metrics::text))<>1
     then raise exception 'expected one weekly snapshot'; end if;
 
   -- Budget exhaustion defers to the next window without consuming an

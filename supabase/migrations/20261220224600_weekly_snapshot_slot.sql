@@ -4,7 +4,7 @@ CREATE OR REPLACE FUNCTION public.execute_orchestration_job(p_job uuid)
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-declare j app_private.orchestration_jobs; i app_private.inbox; result jsonb:='{}'; v_slot text;
+declare j app_private.orchestration_jobs; i app_private.inbox; result jsonb:='{}'; v_slot text; snapshot_metrics jsonb;
 begin
  if not app_private.orchestration_active() then raise exception 'orchestration_not_enabled'; end if;
  select * into j from app_private.orchestration_jobs where id=p_job and status='running' for update;
@@ -13,9 +13,9 @@ begin
  if j.transition='research_scout' then
    result:=jsonb_build_object('research_items',app_private.run_research_scout(v_slot));
  elsif j.transition='analytics_snapshot' then
+   snapshot_metrics:=app_private.verified_analytics_snapshot();
    insert into app_private.analytics_snapshots(slot,metrics,checksum)
-   values(v_slot,app_private.verified_analytics_snapshot(),
-     md5(app_private.verified_analytics_snapshot()::text))
+   values(v_slot,snapshot_metrics,md5(snapshot_metrics::text))
    on conflict(slot) do nothing;
    result:=jsonb_build_object('slot',v_slot,'source','verified_server_aggregates');
  elsif j.transition='approve_brief' then
