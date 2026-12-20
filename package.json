@@ -8,7 +8,7 @@
     "check:runtime": "node scripts/check-mobile-runtime.mjs",
     "update:runtime-lock": "node scripts/update-mobile-runtime-lock.mjs",
     "typecheck": "tsc --noEmit",
-    "test:security": "node --test tests/analytics.test.mjs tests/security-contract.test.mjs tests/knowledge-base-contract.test.mjs tests/public-content-contract.test.mjs",
+    "test:security": "node --test tests/analytics.test.mjs tests/security-contract.test.mjs tests/knowledge-base-contract.test.mjs tests/public-content-contract.test.mjs tests/journeys-editorial.test.mjs",
     "test:runtime": "playwright test",
     "test:sites": "node --test tests/sites-worker.test.mjs",
     "test:agents": "node --test tests/agent-contracts.test.mjs tests/agent-response.test.mjs tests/reply-guardrails.test.mjs && node scripts/validate-agent-evals.mjs",
@@ -19,7 +19,8 @@
     "prebuild": "node scripts/check-mobile-runtime.mjs",
     "build": "tsc && vite build && node scripts/prepare-sites-build.mjs && node scripts/prepare-public-routes.mjs",
     "check:bundle-size": "node scripts/check-bundle-size.mjs",
-    "build:sites": "pnpm build && node scripts/prepare-sites-build.mjs --deployment"
+    "build:sites": "pnpm build && node scripts/prepare-sites-build.mjs --deployment",
+    "check:journeys-editorial": "node scripts/generate-journeys-editorial.mjs --check"
   },
   "dependencies": {
     "@fontsource/dm-serif-display": "5.3.0",
