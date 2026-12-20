@@ -34,7 +34,7 @@ for (const [relativePath, expectedHash] of Object.entries(lockedFiles)) {
 if (failures.length > 0) {
   console.error("Mobile runtime integrity check failed:\n");
   for (const failure of failures) console.error(`- ${failure}`);
-  console.error("\nRestore the protected runtime. Put app UI in src/Prototype.tsx and src/prototype.css.");
+  console.error("\nRestore the protected runtime. Put app UI in src/app/OurHonestDaysApp.tsx and src/app/our-honest-days.css.");
   process.exit(1);
 }
 

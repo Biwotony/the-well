@@ -4,7 +4,7 @@ import test from "node:test";
 
 const repositoryUrl = new URL("../src/lib/public-content.ts", import.meta.url);
 const fixtureUrl = new URL("../src/lib/public-content-fixtures.ts", import.meta.url);
-const prototypeUrl = new URL("../src/Prototype.tsx", import.meta.url);
+const appUrl = new URL("../src/app/OurHonestDaysApp.tsx", import.meta.url);
 
 test("public queries request only approved publication states", async () => {
   const source = await readFile(repositoryUrl, "utf8");
@@ -22,16 +22,16 @@ test("public reads are bounded and use explicit field lists", async () => {
 });
 
 test("fixtures require a labeled localhost-only demo request", async () => {
-  const [fixtures, prototype] = await Promise.all([
+  const [fixtures, app] = await Promise.all([
     readFile(fixtureUrl, "utf8"),
-    readFile(prototypeUrl, "utf8"),
+    readFile(appUrl, "utf8"),
   ]);
   assert.match(fixtures, /demoPublicContentRepository/);
   const navigation = await readFile(new URL("../src/website/navigation.tsx", import.meta.url), "utf8");
   assert.match(navigation, /hostname === "localhost"/);
   assert.match(navigation, /hostname === "127\.0\.0\.1"/);
-  assert.match(prototype, /Local demonstration content/);
-  assert.match(prototype, /Nothing on this page is published production data/);
+  assert.match(app, /Local demonstration content/);
+  assert.match(app, /Nothing on this page is published production data/);
 });
 
 test("story reflection is explicitly session-only", async () => {

@@ -6,7 +6,7 @@ import {
   pauseAnalytics,
   track,
   visit,
-} from "./lib/analytics";
+} from "../lib/analytics";
 import { useLayoutEffect, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowLeftIcon,
@@ -30,7 +30,7 @@ import {
   useKeyboard,
   type FlowControls,
   type FlowScreen,
-} from "./mobile";
+} from "../mobile";
 import {
   isSupabaseConfigured,
   loadEditorialAuthState,
@@ -38,15 +38,15 @@ import {
   signOut,
   subscribeToAuthChanges,
   type EditorialAuthState,
-} from "./lib/supabase";
-import { loadEditorialQueue, publishEditorialItem, type EditorialQueueItem } from "./lib/editorial";
+} from "../lib/supabase";
+import { loadEditorialQueue, publishEditorialItem, type EditorialQueueItem } from "../lib/editorial";
 import {
   getPublicContentRepository,
   type PublicContentCatalog,
   type PublicContentRepository,
   type PublicJourneyStep,
   type PublicStoryEpisode,
-} from "./lib/public-content";
+} from "../lib/public-content";
 import {
   demoChallenges,
   demoEpisodes,
@@ -54,7 +54,7 @@ import {
   demoJourneySteps,
   demoPublicContentRepository,
   demoSeries,
-} from "./lib/public-content-fixtures";
+} from "../lib/public-content-fixtures";
 import {
   type RootScreen,
   type WebsiteScreen,
@@ -65,23 +65,23 @@ import {
   readWebsiteRoute,
   websiteRoutePath,
   routeScreen,
-} from "./website/navigation";
-import { type PublicContentState, defaultImage, cover } from "./website/content";
-import { SiteHeader, WebsiteDialog, WebsiteTabBar, SiteFooter } from "./website/Layout";
-import { CookieConsentModal } from "./website/CookieConsentModal";
-import { WebsiteHome, WebsiteStories } from "./website/Discovery";
-import { WebsiteStoryReader } from "./website/StoryReader";
-import { WebsiteJourney, WebsitePractice, JourneyStep } from "./website/Journeys";
-import { ReaderAbout, ReaderPrivacy } from "./website/Information";
-import { WebsiteStudio, EditorialQueueCard } from "./website/Studio";
-import { type ResponsiveWebsiteProps } from "./website/props";
+} from "../website/navigation";
+import { type PublicContentState, defaultImage, cover } from "../website/content";
+import { SiteHeader, WebsiteDialog, WebsiteTabBar, SiteFooter } from "../website/Layout";
+import { CookieConsentModal } from "../website/CookieConsentModal";
+import { WebsiteHome, WebsiteStories } from "../website/Discovery";
+import { WebsiteStoryReader } from "../website/StoryReader";
+import { WebsiteJourney, WebsitePractice, JourneyStep } from "../website/Journeys";
+import { ReaderAbout, ReaderPrivacy } from "../website/Information";
+import { WebsiteStudio, EditorialQueueCard } from "../website/Studio";
+import { type ResponsiveWebsiteProps } from "../website/props";
 import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-500.css";
 import "@fontsource/inter/latin-600.css";
 import "@fontsource/inter/latin-700.css";
 import "@fontsource/dm-serif-display/latin-400.css";
 
-type PrototypeMode = "website" | "device";
+type OurHonestDaysAppMode = "website" | "device";
 
 const storyCards = [
   {
@@ -104,7 +104,7 @@ const storyCards = [
   },
 ];
 
-export default function Prototype({ mode = "device" }: { mode?: PrototypeMode }) {
+export default function OurHonestDaysApp({ mode = "device" }: { mode?: OurHonestDaysAppMode }) {
   const [authOpen, setAuthOpen] = useState(false);
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [email, setEmail] = useState("");

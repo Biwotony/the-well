@@ -1,9 +1,0 @@
-/* Preserve cascade order across device, website and responsive rules. */
-@import "./styles/device.css";
-@import "./styles/layout.css";
-@import "./styles/discovery.css";
-@import "./styles/reading.css";
-@import "./styles/journeysAndStudio.css";
-@import "./styles/footerAndDialogs.css";
-@import "./styles/responsive.css";
-@import "./styles/editorial.css";

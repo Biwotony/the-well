@@ -1,45 +1,41 @@
-# THE WELL
+# Our Honest Days
 
-THE WELL is a mobile-first Christian storytelling and growth platform. The MVP combines public episodic stories, daily practices and levels, guided journeys, privately moderated story submissions, an editorial review studio, Supabase Magic Link authentication, and four budget-controlled AI integration points.
+Our Honest Days is a Christian storytelling and guided-journey platform at [ourhonestdays.com](https://ourhonestdays.com/). It combines published episodic stories, daily practices, guided journeys, an email reader gate, a private editorial studio, Supabase authentication and data, and four budget-controlled editorial agents.
 
-## What works in this MVP
+The public repository is `Biwotony/the-well`. The repository name and some internal asset paths retain the earlier `the-well` identifier, while the public brand is Our Honest Days.
 
-- Published-only, mobile-first discovery with search, stable story URLs, and episodic reading.
-- Public challenges and guided journeys, with completion kept in the current browser session.
-- A closed story-submission surface that explains the private channel is not yet accepting or storing story text.
-- An editorial queue with an explicit human approval step.
-- Supabase email Magic Link integration using a browser-safe publishable key.
-- Four server-side agent contracts: Story Intelligence, Content Factory, Growth & Retention, and Chief Operator.
-- Database-level RLS, role separation, publish-state trigger, and append-only editorial audit records.
-- Dormant manual agent infrastructure with scheduled execution explicitly rejected.
+## Current product
 
-Without credentials, the public library shows an honest unavailable/empty state and Magic Link remains in preview mode. Supabase-backed reads and actions activate after `.env.local` is configured. A clearly labeled local fixture demonstration is available only on `localhost` or `127.0.0.1` by adding `?content=demo`; it is never enabled automatically or accepted on production hosts.
+- Published stories are discoverable and searchable, with stable series and episode URLs.
+- Story episodes use an email reader gate. Readers receive a six-digit code that expires after 60 seconds, and the same expiry governs the sign-in link.
+- Guided journeys are published as structured daily readings with Scripture, reflection, a small practice and prayer. Safety-sensitive journeys remain in review until a person approves them.
+- Public challenges and journey progress remain browser-session features unless authenticated persistence is explicitly introduced.
+- The private Studio provides the Owner Approval Inbox, Editorial Desk and Editorial Memory. Agents may research, brief, draft, review and revise internally, but publication and external sending stop for owner approval.
+- Story submissions remain closed until consent, safeguarding, retention, deletion and moderation procedures are approved.
+- A clearly labelled demonstration catalogue is available only on `localhost` or `127.0.0.1` with `?content=demo`. Production never falls back to demonstration fixtures.
+- The device preview remains available with `?preview=device` and preserves the protected mobile runtime.
 
-## Public content routes
+## Production architecture
 
-- `/stories` searches published story titles and summaries.
-- `/stories/:seriesSlug/episodes/:episodeNumber` opens a stable episodic reader URL.
-- `/journeys` and `/journeys/:journeySlug` list and open published journeys.
-- `/challenges/:challengeSlug` opens a published practice.
-
-The browser sends no anonymous completion or reflection writes. Story check-ins, challenge completion, and journey progress are session-only until authenticated persistence is reviewed in a later release.
-
-## Free-first stack
-
-| Layer | Default | Cost posture |
+| Layer | Current service | Role |
 | --- | --- | --- |
-| Web app | React 19 + Vite 8 + TypeScript | Open source |
-| Hosting | Cloudflare-backed OpenAI Sites | Production is connected to `ourhonestdays.com` |
-| Database/Auth | Supabase Free | Magic Link, Postgres, RLS, Edge Functions, Cron |
-| Images | Project-owned generated assets | No runtime image API cost |
-| AI | Vercel AI Gateway-compatible endpoint | Disabled until an explicit model, key, and per-agent budget are configured |
-| Source control | GitHub private repository | Free private repository supported |
+| Web app | React, Vite and TypeScript | Responsive website, Studio and device preview |
+| Production hosting | Cloudflare Pages project `our-honest-days` | Auto-deploys GitHub `main` with `pnpm build` and publishes `dist/client` |
+| Database and Auth | Supabase | Postgres, row-level security, email authentication, Edge Functions, Vault and scheduled jobs |
+| Editorial models | Vercel AI Gateway | Model routing for the server-side editorial agents only, not website hosting |
+| Source control | GitHub public repository | `Biwotony/the-well` |
 
-As of June 3, 2026, new Supabase Free projects using the default email provider cannot customize Auth email templates. Magic Links still work with the default template; custom branding requires custom SMTP and must be approved as a separate cost/operations decision. See the [Supabase changelog](https://supabase.com/changelog/46599-changes-to-email-template-customisation-on-free-tier).
+Netlify is no longer part of the deployment path. OpenAI Sites is retained only as a private rollback during the seven-day cleanup window, with its coupled build code kept until that rollback is retired. It is not production and must not receive the production custom domains again.
 
-## Local start
+## Editorial agents
 
-Requirements: Node.js 24+ and pnpm 11.25.0.
+Story Intelligence, Content Factory, Growth & Retention and Chief Operator run through the Supabase `agent-runner` Edge Function. Their combined configured daily budget is USD 0.0809. Autonomous orchestration runs on Mondays at 06:45 UTC, Story Intelligence at 07:00 UTC and Chief Operator at 07:30 UTC, while the orchestration queue is processed every 15 minutes. Outputs stop in the Owner Approval Inbox before publication or sending.
+
+See [AI agents](docs/AI-AGENTS.md), [Scheduled agents](docs/SCHEDULED-AGENTS.md) and [Autonomous orchestration](docs/AUTONOMOUS-ORCHESTRATION.md).
+
+## Local development
+
+Requirements are Node.js 24 and pnpm 11.25.0.
 
 ```bash
 pnpm install --frozen-lockfile
@@ -47,59 +43,45 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-Open the URL printed by Vite. Without Supabase values, Magic Link and publish actions clearly remain in preview mode.
-
-## Supabase setup
-
-1. Create a free Supabase project only after confirming the project region and organization.
-2. Copy `.env.example` to `.env.local` and add the project URL plus `sb_publishable_...` key.
-3. Set Auth → URL Configuration to the production origin and add local/preview redirect origins.
-4. Link the CLI and apply the migration:
-
-   ```bash
-   supabase link --project-ref YOUR_PROJECT_REF
-   supabase db push
-   supabase functions deploy agent-runner
-   supabase functions deploy kb-embed
-   ```
-
-5. Add server-only Edge Function secrets from `supabase/functions/agent-runner/.env.example`.
-6. Promote the first editor by updating `public.user_roles` from the Supabase SQL editor while authenticated as the project owner.
-
-Never place a Supabase secret or service-role key in a `VITE_` variable.
+Add the Supabase project URL and browser-safe publishable key to `.env.local` for live content and authentication. Never place a Supabase secret or service-role key in a `VITE_` variable.
 
 ## Verification
 
 ```bash
-pnpm typecheck
-pnpm test:agents
-pnpm test:security
 pnpm check:runtime
-pnpm test:runtime
-pnpm build
+pnpm typecheck
+pnpm test:security
+pnpm test:agents
 pnpm test:sites
+pnpm build
+pnpm check:bundle-size
+pnpm test:runtime
 ```
+
+`pnpm test:sites` remains part of verification only while the private OpenAI Sites rollback exists. Playwright tests require the configured browser dependencies.
 
 ## Documentation
 
+- [Deployment](docs/DEPLOYMENT.md)
 - [Architecture](docs/ARCHITECTURE.md)
-- [Security and approval model](docs/SECURITY.md)
-- [Four-agent contracts](docs/AI-AGENTS.md)
-- [PR 5 AI activation report](docs/PR5_AI_ACTIVATION_REPORT.md)
-- [PR 9 final verification and first trial plan](docs/PR9_FINAL_VERIFICATION_AND_TRIAL_PLAN.md)
-- [Deployment runbook](docs/DEPLOYMENT.md)
-- The selected visual direction is documented in [AGENTS.md](AGENTS.md); large design-source binaries are retained in temporary review artifacts rather than Git.
+- [Security](docs/SECURITY.md)
+- [Journeys](docs/JOURNEYS.md)
+- [Knowledge base](docs/KNOWLEDGE-BASE.md)
+- [Analytics](docs/GA4.md)
+- [Historical reports](docs/archive/)
 
 ## Repository map
 
 ```text
-src/                         responsive and mobile product UI plus Supabase browser client
-src/lib/public-content.ts    bounded, published-only public query repository
-src/lib/public-content-fixtures.ts  localhost-only labeled demonstration data
-public/assets/the-well/      production-owned editorial images
-supabase/migrations/         schema, RLS, roles, audit, approval gate
-supabase/functions/          server-only agent runner
-supabase/snippets/           opt-in scheduled draft generation
-tests/                       runtime and security-contract tests
-docs/                        CTO, security, AI, deployment documentation
+src/app/                     production application shell and app-level styles
+src/website/                 public website and Studio surfaces
+src/mobile/                  protected device-preview runtime
+src/lib/                     Supabase, analytics, editorial and public-content clients
+content/                     public reading index and retained editorial source material
+public/                      production assets, headers, robots and manifest
+scripts/                     build preparation and verification utilities
+supabase/migrations/         database schema, security and scheduled-agent history
+supabase/functions/          agent-runner, kb-embed and shared server code
+tests/                       contract, security, agent, Sites and browser tests
+docs/                        current runbooks, with dated reports in docs/archive
 ```

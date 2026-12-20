@@ -1,5 +1,5 @@
-import Prototype from "./Prototype";
+import OurHonestDaysApp from "./app/OurHonestDaysApp";
 
 export default function WebsiteApp() {
-  return <Prototype mode="website" />;
+  return <OurHonestDaysApp mode="website" />;
 }
