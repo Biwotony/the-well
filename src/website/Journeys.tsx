@@ -1,5 +1,6 @@
+import plans from "../../content/public-journey-index.json";
 import { track } from "../lib/analytics";
-import { type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowLeftIcon, ArrowRightIcon, CheckCircledIcon, ChevronDownIcon, LightningBoltIcon } from "@radix-ui/react-icons";
 import {
   type PublicChallenge,
@@ -10,6 +11,12 @@ import {
 import { type WebsiteRoute, type Navigate, storyPath, RouteLink } from "./navigation";
 import { editorialEmail, conversationSlugs } from "./content";
 import { PublicContentEmptyState } from "./Discovery";
+
+function FinishJourney() {
+  const [done,setDone] = useState(false);
+  return done ? <p role="status">Thank you for spending these days with us.</p> :
+    <button className="primary-button mineral-button" onClick={()=>{setDone(true);track("journey_complete");}}>I’ve finished this journey</button>;
+}
 
 export function WebsiteJourney({ series, error, challenges, completedChallenges, journey, journeys, loading, onComplete, onNavigate, steps }: {
   series: PublicStorySeries[];
@@ -51,6 +58,7 @@ export function WebsiteJourney({ series, error, challenges, completedChallenges,
     );
   }
 
+  const plan = plans.find(p=>p.slug===journey.slug && p.days===journey.durationDays);
   const firstChallenge = steps?.map((step) => challenges.find((item) => item.id === step.challengeId)).find(Boolean);
 
   const complete = Boolean(firstChallenge && completedChallenges.has(firstChallenge.id));
@@ -71,7 +79,10 @@ export function WebsiteJourney({ series, error, challenges, completedChallenges,
         {steps?.length ? (
           <ol className="journey-days" aria-label="Daily readings">
             {steps.map((step, index) => {
-              const reading = series.find(item => item.id === step.storySeriesId || step.description.startsWith("Read " + item.title + "."));
+              const original = series.find(item => item.id === step.storySeriesId || step.description.startsWith("Read " + item.title + "."));
+              // Keep later editorial changes and fall back when a reading is retired.
+              const pick = plan && plan.original === original?.slug && plan.readings[step.stepNumber-1];
+              const reading = (pick && series.find(s=>s.slug===pick)) || original;
               const done = step.challengeId && completedChallenges.has(step.challengeId);
               return <li key={step.id}>
                 <details open={index === 0}>
@@ -98,6 +109,7 @@ export function WebsiteJourney({ series, error, challenges, completedChallenges,
                     {step.practice && <section><h2>One small practice</h2><p>{step.practice}</p></section>}
                     {step.prayer && <section className="journey-prayer"><h2 className="kicker">A prayer</h2><p>{step.prayer}</p></section>}
                     {step.tomorrowInvitation && <p className="journey-next">{step.tomorrowInvitation}</p>}
+                    {step.stepNumber===journey.durationDays && steps.length===journey.durationDays && <FinishJourney />}
                   </div>
                 </details>
               </li>;

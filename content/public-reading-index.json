@@ -1,5 +1,101 @@
 [
   {
+    "slug": "a-table-for-eight",
+    "episode": 1,
+    "title": "A Table for Eight",
+    "description": "At forty-two, Denise has a wedding to get to and a buyer coming at four for the table where her family has gathered every Thursday for years.",
+    "image": "/assets/the-well/stories/a-table-for-eight.jpg",
+    "date": "2026-12-17"
+  },
+  {
+    "slug": "three-knocks",
+    "episode": 1,
+    "title": "Three Knocks",
+    "description": "A school principal calls a single mother about a recording her son made in their kitchen. What she hears sends her back to a promise she forgot to keep.",
+    "image": "/assets/the-well/stories/three-knocks.jpg",
+    "date": "2026-12-17"
+  },
+  {
+    "slug": "the-train-gets-there",
+    "episode": 1,
+    "title": "The Train Gets There",
+    "description": "On the day Annie and Joel decide to stop fertility treatment, he buys two movie tickets. In an empty cinema, she finally asks why he seems relieved.",
+    "image": "/assets/the-well/stories/the-train-gets-there.jpg",
+    "date": "2026-12-17"
+  },
+  {
+    "slug": "something-hed-think-cost-too-much",
+    "episode": 1,
+    "title": "Something He’d Think Cost Too Much",
+    "description": "Six weeks before her widowed mother’s wedding, Caroline finds an envelope of cash in her father’s dresser with instructions in his unmistakable handwriting.",
+    "image": "/assets/the-well/stories/something-hed-think-cost-too-much.jpg",
+    "date": "2026-12-17"
+  },
+  {
+    "slug": "the-days-i-could-keep",
+    "episode": 1,
+    "title": "The Days I Could Keep",
+    "description": "After discovering her husband’s affair, a photographer goes through two years of family pictures, trying to work out which memories she can still trust.",
+    "image": "/assets/the-well/stories/the-days-i-could-keep.jpg",
+    "date": "2026-12-17"
+  },
+  {
+    "slug": "the-key-on-her-ring",
+    "episode": 1,
+    "title": "The Key on Her Ring",
+    "description": "Nina tells her mother-in-law she’s at a funeral so she can have two hours to herself. Then she hears a key turn in the door.",
+    "image": "/assets/the-well/stories/the-key-on-her-ring.jpg",
+    "date": "2026-12-17"
+  },
+  {
+    "slug": "the-bad-side-of-the-bed",
+    "episode": 1,
+    "title": "The Bad Side of the Bed",
+    "description": "After twenty-seven years together, a couple trade sides of the bed. The experiment lasts six nights.",
+    "image": "/assets/the-well/stories/the-bad-side-of-the-bed.jpg",
+    "date": "2026-12-16"
+  },
+  {
+    "slug": "please-hold-for-the-bride",
+    "episode": 1,
+    "title": "Please Hold for the Bride",
+    "description": "On the day her daughter tries on a wedding dress, Eunice is supposed to be in two places. Her mother has a third place in mind.",
+    "image": "/assets/the-well/stories/please-hold-for-the-bride.jpg",
+    "date": "2026-12-16"
+  },
+  {
+    "slug": "the-spare-half-of-a-table",
+    "episode": 1,
+    "title": "The Spare Half of a Table",
+    "description": "A church hall is closing for repairs. Before the last market, two women have to decide who gets to keep their Thursdays.",
+    "image": "/assets/the-well/stories/the-spare-half-of-a-table.jpg",
+    "date": "2026-12-16"
+  },
+  {
+    "slug": "the-weather-at-number-six",
+    "episode": 1,
+    "title": "The Weather at Number Six",
+    "description": "Every morning before school, a little girl broadcasts the weather to her mother. One Friday she gives the job away.",
+    "image": "/assets/the-well/stories/the-weather-at-number-six.jpg",
+    "date": "2026-12-16"
+  },
+  {
+    "slug": "a-good-shirt-for-wednesday",
+    "episode": 1,
+    "title": "A Good Shirt for Wednesday",
+    "description": "Mariam’s father has asked for his best shirt. She has forty minutes to get him dressed, and nobody will tell her where he thinks he’s going.",
+    "image": "/assets/the-well/stories/a-good-shirt-for-wednesday.jpg",
+    "date": "2026-12-16"
+  },
+  {
+    "slug": "the-long-way-to-the-car",
+    "episode": 1,
+    "title": "The Long Way to the Car",
+    "description": "For eleven years Gideon has saved his wife a seat on the way home from work. On a wet Friday in March, he sees her let his bus go by.",
+    "image": "/assets/the-well/stories/the-long-way-to-the-car.jpg",
+    "date": "2026-12-16"
+  },
+  {
     "slug": "when-your-husband-keeps-saying-no",
     "episode": 1,
     "title": "Are You Awake?",

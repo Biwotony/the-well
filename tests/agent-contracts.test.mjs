@@ -1,4 +1,4 @@
-import { estimateReservedCost, routeFor, tokenCost, tokenPlan } from '../supabase/functions/_shared/agent-models.ts'
+import { reservation, routeFor, tokenCost, tokenPlan } from '../supabase/functions/_shared/agent-models.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { allowedAgents, contentFactoryDraft, narrativeWordCount, validateAgentInput, validateAgentOutput } from '../supabase/functions/_shared/agent-contracts.ts'
@@ -131,18 +131,23 @@ test('gateway JSON recovery is bounded and diagnoses truncation', () => {
   assert.equal(extractCompletionText(null), null)
 })
 
-test('estimated reservations leave room for Editorial Desk and rewrite capacity', () => {
-  const si = routeFor('story_intelligence')
-  const brief = estimateReservedCost(si, 6000, 'story_intelligence', undefined, 12000, 4000)
-  const desk = estimateReservedCost(si, 8500, 'story_intelligence', 'desk', 12000, 4000)
-  assert.ok(brief <= 0.5 * 0.027, 'brief estimate fits its half of the agent limit')
-  assert.ok(brief + desk <= 0.027, 'brief plus desk fit one agent limit in a day')
-  const cf = routeFor('content_factory')
-  const draft = estimateReservedCost(cf, 5500, 'content_factory', 'draft', 6000, 6000)
-  assert.ok(draft <= 0.75 * 0.0315, 'draft estimate fits its share, leaving the rewrite reserve')
-  assert.equal(tokenPlan('content_factory', 'draft').maxOutputTokens, 5000)
-  assert.equal(tokenPlan('story_intelligence', 'desk').maxOutputTokens, 1200)
-  assert.ok(estimateReservedCost(cf, 999999, 'content_factory', 'draft', 6000, 6000) <= tokenCost(cf, 6000, 4000))
+test('admission reserves every allowed input and output token within the daily caps', () => {
+  const capacity = (agent, mode, max_input_tokens, max_output_tokens) =>
+    reservation(agent, mode, {max_input_tokens,max_output_tokens,max_model_calls:1})
+  const brief = capacity('story_intelligence', undefined, 12000, 4000)
+  const desk = capacity('story_intelligence', 'desk', 12000, 4000)
+  const draft = capacity('content_factory', 'draft', 6000, 6000)
+  assert.equal(brief.cost, 0.0189)
+  assert.equal(desk.cost, 0.0144)
+  assert.equal(draft.cost, 0.027)
+  assert.equal(draft.maxOutput, tokenPlan('content_factory','draft').maxOutputTokens)
+  assert.equal(draft.maxOutput, 5000)
+  assert.equal(draft.cost,tokenCost(routeFor('content_factory'),6000,5000))
+  assert.ok(draft.cost < 0.86 * 0.0315)
+  assert.deepEqual(capacity('content_factory','rewrite',6000,6000),draft)
+  assert.equal(capacity('growth_retention', 'assets', 12000, 4000).cost, 0.00768)
+  assert.equal(capacity('chief_operator', undefined, 12000, 900).maxOutput, 900)
+  assert.throws(()=>capacity('content_factory','draft',NaN,5000),/invalid_token_limits/)
 })
 
 test('server-built orchestration inputs with numeric version validate', () => {

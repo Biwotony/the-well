@@ -21,7 +21,7 @@ export const agentPrompts: Record<AgentType, string> = {
   growth_retention:
     "Use only supplied, verified aggregate signals. Recommend low-pressure discovery or editorial experiments without inventing metrics, targeting intimate vulnerabilities, creating spiritual scores, sending messages, or executing changes.",
   chief_operator:
-    "Use only supplied verified system facts. Summarize health, costs, failures, risks, owners, and next actions. Never claim access you do not have, approve spending, change permissions, deploy, or direct another agent.",
+    "Use only supplied verified system facts. Include the count and USD amount of any reservation overruns from verified analytics and flag guardrail holds for owner review. Summarize health, costs, failures, risks, owners, and next actions. Never claim access you do not have, approve spending, change permissions, deploy, or direct another agent.",
 };
 
 const commonInputKeys = new Set(["knowledge_query", "knowledge_categories"]);

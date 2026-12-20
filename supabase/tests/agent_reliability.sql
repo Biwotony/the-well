@@ -152,7 +152,7 @@ begin
   update app_private.inbox set state='human' where id=story;
 
   -- Protected capacity: at production-shaped limits, a brief cannot draw
-  -- more than half the Story Intelligence limit, and the desk can still
+  -- more than 70% of the Story Intelligence limit, and the desk can still
   -- reserve against the capacity the brief left behind. Totals are the
   -- unchanged production shape, global 0.0809.
   update public.agent_budgets set enabled=true,daily_limit_usd=0.027
@@ -174,14 +174,14 @@ begin
   begin
     perform public.reserve_agent_run('story_intelligence',owner,
       jsonb_build_object('orchestration_job_id',job_id),'mock',
-      'test-brief-over-cap',repeat('b',64),0.014,true);
+      'test-brief-over-cap',repeat('b',64),0.019,true);
     raise exception 'brief drew on desk reserve';
   exception when others then
     if sqlerrm<>'agent_daily_budget_exhausted' then raise; end if;
   end;
   select run_id into r from public.reserve_agent_run('story_intelligence',owner,
     jsonb_build_object('orchestration_job_id',job_id),'mock',
-    'test-brief-in-cap',repeat('b',64),0.010,true);
+    'test-brief-in-cap',repeat('b',64),0.0189,true);
   if not exists(select from app_private.orchestration_jobs
       where id=job_id and run_id=r)
   then raise exception 'reserved run not linked to job'; end if;
@@ -198,7 +198,7 @@ begin
   select run_id into r from public.reserve_agent_run('story_intelligence',owner,
     jsonb_build_object('workflow','desk','item_id',story,'version',n,
       'orchestration_job_id',job_id),'mock',
-    'test-desk-reserve',repeat('c',64),0.010,true);
+    'test-desk-reserve',repeat('c',64),0.0144,true);
   perform public.fail_agent_run(r,'fixture','[]',0.008,null,null,1);
   perform public.finish_orchestration_job(job_id,r,false,'agent_run_failed');
   update app_private.orchestration_jobs set status='cancelled' where id=job_id;
@@ -221,7 +221,7 @@ begin
     perform public.reserve_agent_run('content_factory',owner,
       jsonb_build_object('workflow','draft','item_id',brief,'version',1,
         'orchestration_job_id',job_id),'mock',
-      'test-draft-over-cap',repeat('d',64),0.024,true);
+      'test-draft-over-cap',repeat('d',64),0.028,true);
     raise exception 'draft drew on rewrite reserve';
   exception when others then
     if sqlerrm<>'agent_daily_budget_exhausted' then raise; end if;
@@ -229,7 +229,7 @@ begin
   select run_id into r from public.reserve_agent_run('content_factory',owner,
     jsonb_build_object('workflow','draft','item_id',brief,'version',1,
       'orchestration_job_id',job_id),'mock',
-    'test-draft-in-cap',repeat('d',64),0.022,true);
+    'test-draft-in-cap',repeat('d',64),0.027,true);
   perform public.fail_agent_run(r,'fixture','[]',0.020,null,null,1);
   perform public.finish_orchestration_job(job_id,r,false,'agent_run_failed');
   update app_private.orchestration_jobs set status='cancelled' where id=job_id;
@@ -289,6 +289,21 @@ begin
   then raise exception 'content factory path did not reach owner inbox desk'; end if;
   update app_private.orchestration_jobs set status='cancelled'
    where status in ('queued','deferred','running');
+
+  job_id:=app_private.enqueue_orchestration('growth',null,'growth_retention',null,
+    'test:hold:'||gen_random_uuid());
+  job:=public.claim_orchestration_job();
+  perform public.finish_orchestration_job(job_id,null,false,'guardrail_owner_required');
+  perform public.finish_orchestration_job(job_id,null,false,'guardrail_owner_required');
+  if (select count(*) from app_private.inbox where state='human' and payload->>'job'=job_id::text)<>1
+  then raise exception 'missing or duplicated guardrail alert'; end if;
+  update public.agent_runs set created_at=created_at-interval '8 days' where created_at>=now()-interval '7 days';
+  insert into public.agent_runs(agent,status,requested_by,reserved_cost_usd)
+    values('story_intelligence','running',owner,0.010) returning id into r;
+  perform public.fail_agent_run(r,'fixture','[]',0.011,null,null,1);
+  if (app_private.verified_analytics_snapshot()->>'reservation_overruns_7d')::int is distinct from 1
+     or (app_private.verified_analytics_snapshot()->>'reservation_excess_usd_7d')::numeric is distinct from 0.001
+  then raise exception 'incorrect reservation variance'; end if;
 
   -- Emergency stop covers orchestration, processor, standalone schedules
   -- and the scheduler enabled flag, and cancels waiting work.

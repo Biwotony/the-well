@@ -80,7 +80,14 @@ test("fake GA queue stays opt-in, strips private context, deduplicates and revok
   const next = wa.readingSession();
   next.progress(.76);
   assert.equal(hits("scroll_75"), 2);
+  wa.visit("journey","/journeys/private-topic");
+  wa.visit("journey","/journeys/private-topic");
+  wa.track("journey_complete");
+  assert.doesNotMatch(JSON.stringify(window.dataLayer),/private-topic/);
   wa.setPreference("decline", false);
+  wa.track("journey_complete");
+  assert.equal(hits("journey_start"),1);
+  assert.equal(hits("journey_complete"),1);
   for (let i=0; i<200; i++) next.second(true);
   assert.equal(hits("read_3min"), 1);
 });

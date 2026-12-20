@@ -349,5 +349,6 @@ export async function runManualAgent(agent: EditorialAgentRun["agent"], brief: s
     headers: { "Idempotency-Key": key }, body: { agent, input, idempotency_key: key },
   });
   if (error) throw new Error(await readFunctionError(error));
+  if (data?.status === "guardrail_fallback") throw new Error("Held for owner review. No model was called and no message was sent.");
   return data;
 }

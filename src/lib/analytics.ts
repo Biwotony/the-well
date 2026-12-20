@@ -3,7 +3,7 @@ const id = import.meta.env.VITE_GA4_MEASUREMENT_ID?.trim() || "";
 const key = "ohd.analytics.v1";
 type Choice = "allow" | "decline";
 type Page = "home" | "stories" | "story" | "journey" | "practice";
-type Metric = "page_view" | "story_start" | "story_quarter" | "story_half" | "scroll_75" | "read_3min" | "story_end_visible" | "story_engaged" | "read_next" | "share" | "copy_story_link" | "copy_feed_link" | "practice_complete" | "guide_print" | "guide_feedback";
+type Metric = "journey_start" | "journey_complete" | "page_view" | "story_start" | "story_quarter" | "story_half" | "scroll_75" | "read_3min" | "story_end_visible" | "story_engaged" | "read_next" | "share" | "copy_story_link" | "copy_feed_link" | "practice_complete" | "guide_print" | "guide_feedback";
 type GAWindow = Window & { dataLayer?: IArguments[]; [k: `ga-disable-${string}`]: boolean };
 const host = window as unknown as GAWindow;
 const disabled = `ga-disable-${id}` as const;
@@ -107,6 +107,7 @@ export function visit(page: string | null, routeKey: string) {
   enable(current);
   track("page_view");
   if (page === "story") track("story_start");
+  if (page === "journey" && routeKey.startsWith("/journeys/")) track("journey_start");
 }
 
 // One counter per mounted episode. Pausing never adds background time.
