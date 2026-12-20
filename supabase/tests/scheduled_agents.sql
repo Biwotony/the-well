@@ -1,18 +1,26 @@
 begin;
+select set_config('request.jwt.claim.sub',(select user_id::text from public.user_roles where role='admin' limit 1),true);
 do $test$
 declare inventory jsonb; owner uuid; r uuid; n int;
 begin
  select user_id into owner from public.user_roles where role='admin' limit 1;
  -- Prove no silent truncation at catalogue scale.
  for n in 1..28 loop
-   insert into public.story_series(slug,title,summary,sensitive_topics,status,origin,created_by,published_at)
+   insert into public.story_series(slug,title,summary,sensitive_topics,status,origin,created_by)
    values('inventory-fixture-'||n,'Inventory fixture '||n,
      'A complete catalogue fixture about marriage, repair, faith and honest conversation for inventory testing.',
-     array['marriage','repair'],'published','human',owner,now());
+     array['marriage','repair'],'draft','human',owner);
  end loop;
- insert into public.story_episodes(series_id,episode_number,title,excerpt,body,reading_minutes,status,origin,created_by,published_at)
- select id,1,title,'Fixture excerpt','Fixture body',11,'published','human',owner,now()
+ insert into public.story_episodes(series_id,episode_number,title,excerpt,body,reading_minutes,status,origin,created_by)
+ select id,1,title,'Fixture excerpt','Fixture body',11,'draft','human',owner
  from public.story_series where slug like 'inventory-fixture-%';
+ -- Publish through the editorial gate, as new content must begin as draft.
+ update public.story_series set status='in_review' where slug like 'inventory-fixture-%';
+ update public.story_series set status='published' where slug like 'inventory-fixture-%';
+ update public.story_episodes set status='in_review'
+  where series_id in (select id from public.story_series where slug like 'inventory-fixture-%');
+ update public.story_episodes set status='published'
+  where series_id in (select id from public.story_series where slug like 'inventory-fixture-%');
  inventory:=app_private.published_story_inventory();
  if (inventory->>'total')::int < 28
     or jsonb_array_length(inventory->'items') <> (inventory->>'total')::int
