@@ -157,7 +157,13 @@ begin
   -- unchanged production shape, global 0.0809.
   update public.agent_budgets set enabled=true,daily_limit_usd=0.027
    where agent='story_intelligence';
-  update public.agent_budgets set enabled=true,daily_limit_usd=0.0315
+  -- Token limits are set explicitly because earlier suites in the full CI
+  -- chain mutate agent_budgets (security assertions cap every agent at
+  -- 3000 output tokens); the mocked Content Factory completion below
+  -- reports 3600 output tokens against the production-shaped 6000 limit,
+  -- and complete_agent_run must still reject usage beyond it.
+  update public.agent_budgets set enabled=true,daily_limit_usd=0.0315,
+    max_input_tokens=12000,max_output_tokens=6000,max_model_calls=1
    where agent='content_factory';
   update app_private.agent_global_budget set enabled=true,daily_limit_usd=0.0809
    where singleton;
