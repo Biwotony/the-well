@@ -25,7 +25,7 @@ The public repository is `Biwotony/the-well`. The repository name and some inter
 | Editorial models | Vercel AI Gateway | Model routing for the server-side editorial agents only, not website hosting |
 | Source control | GitHub public repository | `Biwotony/the-well` |
 
-Netlify is no longer part of the deployment path. OpenAI Sites is retained only as a private rollback during the seven-day cleanup window, with its coupled build code kept until that rollback is retired. It is not production and must not receive the production custom domains again.
+Netlify is no longer part of the deployment path. OpenAI Sites is retained only as a private rollback during the seven-day cleanup window, with its coupled build code kept until that rollback is retired. It is not production and must not receive the production custom domains again. The builds are separate: `pnpm build` prepares only the Cloudflare Pages client in `dist/client` and needs neither the `.openai/` metadata nor the Sites worker to produce it, while `pnpm build:sites` additionally prepares the Sites deployment package for a rollback handoff.
 
 ## Editorial agents
 
@@ -58,7 +58,7 @@ pnpm check:bundle-size
 pnpm test:runtime
 ```
 
-`pnpm test:sites` remains part of verification only while the private OpenAI Sites rollback exists. Playwright tests require the configured browser dependencies.
+`pnpm test:sites` remains part of verification only while the private OpenAI Sites rollback exists. It is self-contained: it runs the production build and the non-deployment Sites preparation before the worker tests, so it needs no prior build and leaves `dist/client/index.html` in place. Playwright tests require the configured browser dependencies.
 
 ## Documentation
 
