@@ -1,9 +1,8 @@
-import './agent-response.test.mjs'
-import { routeFor, tokenCost } from '../supabase/functions/_shared/agent-models.ts'
+import { estimateReservedCost, routeFor, tokenCost, tokenPlan } from '../supabase/functions/_shared/agent-models.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { allowedAgents, contentFactoryDraft, narrativeWordCount, validateAgentInput, validateAgentOutput } from '../supabase/functions/_shared/agent-contracts.ts'
-import { parseGatewayJson, parseCompletion } from '../supabase/functions/_shared/gateway-json.ts'
+import { extractCompletionText, parseGatewayJson, parseCompletion } from '../supabase/functions/_shared/gateway-json.ts'
 
 test('all four agent contracts are present', () => {
   assert.deepEqual([...allowedAgents].sort(), ['chief_operator', 'content_factory', 'growth_retention', 'story_intelligence'])
@@ -111,5 +110,49 @@ test('long dialogue, accidental fences, raw newlines and apostrophes survive', (
   assert.throws(()=>parseCompletion(json,'length'),/truncated/)
   assert.throws(()=>parseCompletion(json,null),/incomplete/)
   assert.throws(()=>parseCompletion('{"body":"he said "no""}','stop'),/invalid_json/)
-  assert.throws(()=>parseCompletion(json.slice(0,-1),'stop'),/invalid_json/)
+  assert.throws(()=>parseCompletion(json.slice(0,-1),'stop'),/gateway_response_truncated/)
+})
+
+test('gateway JSON recovery is bounded and diagnoses truncation', () => {
+  assert.deepEqual(parseGatewayJson('{"title":"Trailing","items":[1,2,],}'),
+    { title: 'Trailing', items: [1, 2] })
+  assert.deepEqual(parseGatewayJson('Notes {draft} follow:\n{"title":"Real object"}\nDone {end}'),
+    { title: 'Real object' })
+  assert.deepEqual(parseGatewayJson('Here is the draft:\n```json\n{"title":"Fenced in prose"}\n```\nHope that helps.'),
+    { title: 'Fenced in prose' })
+  assert.equal(parseGatewayJson('{"body":"line one\nline two",}').body, 'line one\nline two')
+  assert.throws(() => parseGatewayJson('{"title":"Cut off mid-str'), /truncated_json/)
+  assert.throws(() => parseCompletion('{"episode":{"body":"never closes','stop'),
+    /gateway_response_truncated/)
+  assert.throws(() => parseGatewayJson('{"body":"he said "no" again"}'), /invalid_json/)
+  assert.equal(extractCompletionText('plain'), 'plain')
+  assert.equal(extractCompletionText([{ type: 'text', text: '{"a":' }, { type: 'text', text: '1}' }]), '{"a":1}')
+  assert.equal(extractCompletionText([{ type: 'image' }]), null)
+  assert.equal(extractCompletionText(null), null)
+})
+
+test('estimated reservations leave room for Editorial Desk and rewrite capacity', () => {
+  const si = routeFor('story_intelligence')
+  const brief = estimateReservedCost(si, 6000, 'story_intelligence', undefined, 12000, 4000)
+  const desk = estimateReservedCost(si, 8500, 'story_intelligence', 'desk', 12000, 4000)
+  assert.ok(brief <= 0.5 * 0.027, 'brief estimate fits its half of the agent limit')
+  assert.ok(brief + desk <= 0.027, 'brief plus desk fit one agent limit in a day')
+  const cf = routeFor('content_factory')
+  const draft = estimateReservedCost(cf, 5500, 'content_factory', 'draft', 6000, 6000)
+  assert.ok(draft <= 0.75 * 0.0315, 'draft estimate fits its share, leaving the rewrite reserve')
+  assert.equal(tokenPlan('content_factory', 'draft').maxOutputTokens, 5000)
+  assert.equal(tokenPlan('story_intelligence', 'desk').maxOutputTokens, 1200)
+  assert.ok(estimateReservedCost(cf, 999999, 'content_factory', 'draft', 6000, 6000) <= tokenCost(cf, 6000, 4000))
+})
+
+test('server-built orchestration inputs with numeric version validate', () => {
+  const item = '12345678-1234-1234-1234-123456789012'
+  assert.deepEqual(validateAgentInput('story_intelligence',
+    { workflow: 'desk', item_id: item, version: 3, orchestration_job_id: item,
+      brief: 'Review this private draft against the desk checks.', constraints: 'Review only.' }).errors, [])
+  assert.deepEqual(validateAgentInput('content_factory',
+    { workflow: 'draft', item_id: item, version: 1, orchestration_job_id: item,
+      brief: 'A couple repairs trust after concealed spending.' }).errors, [])
+  assert.ok(validateAgentInput('story_intelligence',
+    { workflow: 'desk', item_id: item, version: 'three', brief: 'Review.' }).errors.length > 0)
 })

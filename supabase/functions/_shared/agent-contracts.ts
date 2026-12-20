@@ -158,6 +158,11 @@ export function validateAgentInput(agent: AgentType, value: unknown) {
   if (entries.length > 12) errors.push("too_many_input_fields");
   for (const [key, field] of entries) {
     if (!inputKeys[agent].has(key) && !["workflow","version","item_id","orchestration_job_id"].includes(key)) errors.push(`unsupported_input_field:${key}`);
+    // Control fields are type-checked above. The server-built claim input
+    // carries version as a number, so it must not fall into the string
+    // checks below, which previously rejected every desk, draft, rewrite
+    // and assets job before reservation.
+    if (["workflow","version","item_id","orchestration_job_id"].includes(key)) continue;
     if (key === "knowledge_categories") {
       if (!Array.isArray(field) || field.length > 8 || field.some((item) => typeof item !== "string" || item.length > 80)) {
         errors.push("invalid_knowledge_categories");
