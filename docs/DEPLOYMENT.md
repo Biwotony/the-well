@@ -21,9 +21,9 @@ Cloudflare Pages Production and Preview environments contain `NODE_VERSION`, `VI
 
 Netlify has been removed from the deployment path and its configuration file has been deleted. Do not recreate a Netlify copy for previews or production.
 
-OpenAI Sites is retained only as a private rollback during the seven-day cleanup window. Its `.openai` metadata, worker, build preparation script and worker tests remain in the repository until that rollback is retired, after which they should be removed together in a separate cleanup change. Sites is not production, does not auto-deploy from GitHub, and must not be reconnected to the production domains.
+OpenAI Sites has been removed from the deployment path. Its private rollback project was deleted on 26 December 2026 after the seven-day window, and its `.openai` metadata, worker, build preparation script and worker tests were removed together. Do not recreate a Sites copy for previews or production.
 
-The builds are separate. `pnpm build` is the Cloudflare Pages production build: it typechecks, runs Vite and prepares the public routes, sitemap and feed in `dist/client`, and it prepares no Sites output and needs neither the `.openai/` metadata nor the Sites worker to produce `dist/client` (the `prebuild` runtime check still hashes the protected `worker/index.js` and Sites preparation script while the rollback is retained, so removing those files after the rollback ends must update that lock in the same cleanup change). `pnpm build:sites` is only for a Sites rollback handoff: it runs `pnpm build` and then the Sites deployment preparation, which adds `dist/server/` and `dist/.openai/` and removes `dist/client/index.html` so the root reaches the Sites worker. `pnpm test:sites` is self-contained while the rollback exists: it runs `pnpm build`, then the non-deployment Sites preparation, then the worker tests, so it needs no prior build and leaves `dist/client/index.html` in place. Because that test run leaves a non-deployment `dist`, rerun `pnpm build:sites` after testing if a deployment package is what will be handed off.
+`pnpm build` is the Cloudflare Pages production build: it typechecks, runs Vite and prepares the public routes, sitemap and feed in `dist/client`.
 
 ## Supabase
 
@@ -61,7 +61,6 @@ Outputs stop in the Owner Approval Inbox. The kill switches are `app_private.kil
    pnpm typecheck
    pnpm test:security
    pnpm test:agents
-   pnpm test:sites
    pnpm build
    pnpm check:bundle-size
    ```

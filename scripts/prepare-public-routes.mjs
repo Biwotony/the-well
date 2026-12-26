@@ -56,7 +56,6 @@ for (const page of pages) {
   const file = join(client, page.path === "/" ? "index.html" : page.path + ".html");
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, html);
-  if (page.path === "/") await writeFile(join(client, "app-shell.asset"), html);
 }
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

@@ -31,7 +31,7 @@
 
 ## Preview and deployment instructions
 
-In ChatGPT Work Mode, run `sites-preview start "$PWD"`, open `http://terminal.local:4173/` in the cloud browser, and verify the rendered app and its primary interactions. Keep that preview open and tell the user to inspect it in the cloud browser; do not present the local URL as a user-facing chat link. In Codex Desktop, run the local server yourself, open the preview in the in-app browser, and provide the clickable local URL. Production is Cloudflare Pages auto-deploying GitHub `main`. OpenAI Sites is only a private rollback during the seven-day cleanup window, so do not deploy to Sites or reconnect its production domains unless the user explicitly asks to use that rollback. Do not give the user server-start instructions when you can run it.
+In ChatGPT Work Mode, run `sites-preview start "$PWD"`, open `http://terminal.local:4173/` in the cloud browser, and verify the rendered app and its primary interactions. Keep that preview open and tell the user to inspect it in the cloud browser; do not present the local URL as a user-facing chat link. In Codex Desktop, run the local server yourself, open the preview in the in-app browser, and provide the clickable local URL. Production is Cloudflare Pages auto-deploying GitHub `main`. The former OpenAI Sites rollback was deleted on 26 December 2026 after its seven-day private window, so do not recreate a Sites copy or reconnect production domains to another host unless the user explicitly asks. Do not give the user server-start instructions when you can run it.
 
 Before planning or implementing any mobile-app change, read this `AGENTS.md` in full. It is the source of truth for the template's runtime and component guidance.
 
@@ -42,9 +42,9 @@ When implementing from a selected generated mock, treat that image as the source
 ## Editing Boundary
 
 - Build app-specific UI in `src/app/OurHonestDaysApp.tsx` and `src/app/our-honest-days.css`.
-- Treat `src/App.tsx`, `src/main.tsx`, `src/styles.css`, `src/mobile/`, `public/assets/iphone/`, `public/assets/android/`, `public/assets/status/`, `vite.config.ts`, `worker/index.js`, and `scripts/prepare-sites-build.mjs` as protected runtime files. Do not edit, replace, remove, or recreate them unless the user explicitly asks to change the mobile runtime itself. For an explicit runtime change, update the affected lock hashes only after verifying the new runtime behavior.
+- Treat `src/App.tsx`, `src/main.tsx`, `src/styles.css`, `src/mobile/`, `public/assets/iphone/`, `public/assets/android/`, `public/assets/status/`, and `vite.config.ts` as protected runtime files. Do not edit, replace, remove, or recreate them unless the user explicitly asks to change the mobile runtime itself. For an explicit runtime change, update the affected lock hashes only after verifying the new runtime behavior.
 - Run `npm run check:runtime` before preview or handoff. If it fails, restore the protected runtime instead of weakening or bypassing the check.
-- `pnpm build` preserves the mobile runtime and prepares only the Cloudflare Pages client in `dist/client`; it prepares no Sites output and needs neither the `.openai/` metadata nor the Sites worker to produce it, although the `prebuild` runtime check still hashes the protected worker and Sites preparation script while the rollback is retained. While the private OpenAI Sites rollback is retained, `pnpm test:sites` is self-contained (production build, non-deployment Sites preparation, then worker tests, leaving `dist/client/index.html` in place), and `pnpm build:sites` alone prepares the Sites deployment package, removing `dist/client/index.html` so the root reaches the Sites worker. Before a Sites rollback handoff, run `pnpm test:sites`, then rerun `pnpm build:sites` and confirm `dist/client/app-shell.asset`, `dist/server/index.js`, `dist/.openai/hosting.json`, and source `.openai/hosting.json` exist. Do not replace this project with a Vinext starter.
+- `pnpm build` preserves the mobile runtime and prepares only the Cloudflare Pages client in `dist/client`. Do not replace this project with a Vinext starter.
 
 ## Runtime Contract
 

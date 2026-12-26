@@ -25,7 +25,7 @@ The public repository is `Biwotony/the-well`. The repository name and some inter
 | Editorial models | Vercel AI Gateway | Model routing for the server-side editorial agents only, not website hosting |
 | Source control | GitHub public repository | `Biwotony/the-well` |
 
-Netlify is no longer part of the deployment path. OpenAI Sites is retained only as a private rollback during the seven-day cleanup window, with its coupled build code kept until that rollback is retired. It is not production and must not receive the production custom domains again. The builds are separate: `pnpm build` prepares only the Cloudflare Pages client in `dist/client` and needs neither the `.openai/` metadata nor the Sites worker to produce it, while `pnpm build:sites` additionally prepares the Sites deployment package for a rollback handoff.
+Netlify and OpenAI Sites are no longer part of the deployment path. The private Sites rollback was deleted on 26 December 2026 after its seven-day window, and its coupled build code was removed with it. `pnpm build` prepares only the Cloudflare Pages client in `dist/client`.
 
 ## Editorial agents
 
@@ -52,13 +52,12 @@ pnpm check:runtime
 pnpm typecheck
 pnpm test:security
 pnpm test:agents
-pnpm test:sites
 pnpm build
 pnpm check:bundle-size
 pnpm test:runtime
 ```
 
-`pnpm test:sites` remains part of verification only while the private OpenAI Sites rollback exists. It is self-contained: it runs the production build and the non-deployment Sites preparation before the worker tests, so it needs no prior build and leaves `dist/client/index.html` in place. Playwright tests require the configured browser dependencies.
+Playwright tests require the configured browser dependencies.
 
 ## Documentation
 
@@ -82,6 +81,6 @@ public/                      production assets, headers, robots and manifest
 scripts/                     build preparation and verification utilities
 supabase/migrations/         database schema, security and scheduled-agent history
 supabase/functions/          agent-runner, kb-embed and shared server code
-tests/                       contract, security, agent, Sites and browser tests
+tests/                       contract, security, agent and browser tests
 docs/                        current runbooks, with dated reports in docs/archive
 ```

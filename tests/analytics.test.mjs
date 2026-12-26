@@ -2,17 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
-import worker from "../worker/index.js";
-
-test("the public asset and worker policies match and preserve framing protection", async () => {
-  const response = await worker.fetch(new Request("https://example.test/"), { ASSETS: { fetch: () => new Response("ok") } });
-  const policy = response.headers.get("content-security-policy");
+test("the public asset policy preserves framing protection", async () => {
   const headers = await readFile(new URL("../public/_headers", import.meta.url), "utf8");
-  assert.ok(headers.includes("Content-Security-Policy: " + policy));
+  const policy = headers.match(/Content-Security-Policy: (.+)/)?.[1];
+  assert.ok(policy);
   assert.match(policy, /script-src 'self' https:\/\/www\.googletagmanager\.com;/);
   assert.match(policy, /connect-src [^;]*https:\/\/www\.google-analytics\.com/);
   assert.match(policy, /frame-ancestors 'none'/);
-  assert.equal(response.headers.get("x-frame-options"), "DENY");
+  assert.match(headers, /X-Frame-Options: DENY/);
 });
 
 test("fake GA queue stays opt-in, strips private context, deduplicates and revokes", async () => {

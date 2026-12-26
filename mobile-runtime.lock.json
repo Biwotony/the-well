@@ -1,7 +1,6 @@
 {
   "scripts/check-mobile-runtime.mjs": "f2411ded36ff777a3954e74f84c452bf8d5326b4610b12f8837888b701137f81",
-  "scripts/prepare-sites-build.mjs": "264e84d6ed77371fe3e52ac37b30fc8e223b06460f76d66451f7bc9cd272db8b",
-  "scripts/update-mobile-runtime-lock.mjs": "be9c2a4e4dee283fa9929a5c5d6da3c405de6104d1f852c56753f96dd35d2bb1",
+  "scripts/update-mobile-runtime-lock.mjs": "1cb49658e90301e719838212df79e948e35a086bc2f8c1a81d1ed0b2345aefbb",
   "vite.config.ts": "da36eba05b845c3b0d69d823a515f6f7d9612992126ed2fe32c2809815ec73ba",
   "src/App.tsx": "67795199652abd0faa43e0ad13a5cc9b047b9c25486c364708bbb63333b76e0c",
   "src/main.tsx": "4c4bcc6c37c548680daa192447e4939f43df8997d23f55f7a633eb989b4faf33",
@@ -25,6 +24,5 @@
   "public/assets/android/Keyboard.png": "6085e50be17ca2705b4351283187be2c5b01b58262c70b90d74b3376efb4adfe",
   "public/assets/android/navigation-bar.svg": "077a782a3b6c2915fc518dfb4bba825c8c5861b2572f9522a7024902b9cb2850",
   "public/assets/status/status-icons.svg": "1a8bd4207cf34532ae514bdcdca693acc9a2b8ebc9d3182dc163c3e9ddcc4823",
-  "public/assets/status/ios-status-icons.svg": "40e218b274d0973d519b50f42884e6e05ef0f2b6a0e46e102fda54218784466d",
-  "worker/index.js": "71baf0013dd4631a7d35bfefe999ee39f5489d56a315bce6645aa243f023df90"
+  "public/assets/status/ios-status-icons.svg": "40e218b274d0973d519b50f42884e6e05ef0f2b6a0e46e102fda54218784466d"
 }
