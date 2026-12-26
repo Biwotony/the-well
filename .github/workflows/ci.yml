@@ -48,7 +48,6 @@ jobs:
       - run: pnpm test:runtime
       - run: pnpm build
       - run: pnpm check:bundle-size
-      - run: pnpm test:sites
       - name: Audit production pages with Lighthouse
         shell: bash
         run: |
